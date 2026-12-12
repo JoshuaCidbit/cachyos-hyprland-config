@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# lib/media.sh — Detección de tipo de archivo y extracción de frames
-# ──────────────────────────────────────────────────────────────────
-#
-# Funciones públicas:
-#   get_type <file>               → imprime "image" | "gif" | "video" | "unknown"
-#   get_or_create_frame <file>    → imprime la ruta del frame PNG (crea si no existe)
 
-# Devuelve la categoría del archivo según su extensión
 get_type() {
     local file="$1"
     case "${file,,}" in

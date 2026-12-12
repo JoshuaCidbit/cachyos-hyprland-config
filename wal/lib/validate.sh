@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# lib/validate.sh — Validaciones de entorno y directorios
-# ─────────────────────────────────────────────────────────────
-#
-# Uso:
-#   source lib/validate.sh
 #   validate_env     # valida todo el entorno antes de arrancar
 
 validate_wall_dir() {
@@ -28,7 +23,7 @@ check_dependencies() {
     local missing=0
     local dep
 
-    # Dependencias obligatorias para el flujo principal
+    # ── Dependencias obligatorias ──
     for dep in rofi awww-daemon hyprctl; do
         if ! command -v "$dep" &>/dev/null; then
             notify-send -u critical "wallpaper-picker" \
@@ -38,7 +33,7 @@ check_dependencies() {
         fi
     done
 
-    # Dependencias opcionales (solo se usan en flujos concretos)
+    # ── Dependencias opcionales ──
     local optional_missing=()
     local opt
     for opt in mpvpaper ffmpeg magick convert notify-send kitty fastfetch jq socat; do

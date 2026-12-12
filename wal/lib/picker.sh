@@ -1,19 +1,6 @@
 #!/usr/bin/env bash
-# lib/picker.sh — Lógica de selección de wallpaper con rofi
-# ───────────────────────────────────────────────────────────
-#
 # Requiere que build_grid_theme (lib/theme.sh) esté disponible.
-#
-# Funciones públicas:
-#   pick_wallpaper   → imprime el nombre del archivo elegido, o vacío si cancela
-#   is_favorite       → true si el nombre está en el archivo de favoritos
-#   toggle_favorite  → alterna el favorito de un nombre
-#
-# Funciones privadas:
-#   _build_prompt     → construye el prompt del picker ("select wallpaper...")
-#   _pick_grid        → picker tipo grid con rofi (usa -mesg para el timer)
 
-# Extensiones buscadas (usadas por ambos pickers)
 _WALL_EXTS=( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png"
              -o -iname "*.webp" -o -iname "*.gif"
              -o -iname "*.mp4"  -o -iname "*.webm" )
@@ -23,16 +10,15 @@ _WALL_EXTS=( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png"
 #   "toggle" → se debe alternar el favorito del wallpaper elegido
 PICKER_ACTION="select"
 
-# ─── Prompt del picker ────────────────────────────────────────────────────────
+# ── Prompt del picker ──
 
-# Construye el prompt del picker: "select wallpaper..."
 # El intervalo de rotación se muestra aparte, en la barra -mesg de rofi
 # (solo cuando la rotación automática está activa).
 _build_prompt() {
     printf "select wallpaper..."
 }
 
-# ─── Favoritos ───────────────────────────────────────────────────────────────
+# ── Favoritos ──
 
 # Verifica si un wallpaper (nombre con extensión) está marcado como favorito
 is_favorite() {
@@ -63,7 +49,7 @@ toggle_favorite() {
     rm -f "$tmp"
 }
 
-# ─── Intervalo de rotación persistido ──────────────────────────────────────────
+# ── Rotación automática ──
 # Al iniciar el picker, recarga el intervalo guardado en $AUTO_ROTATE_FILE
 # (escrito por _pick_auto_interval) si no hay uno configurado, para que el
 # timer de rotación se muestre correctamente tras reabrir el picker.
@@ -73,14 +59,11 @@ _load_auto_rotate() {
     fi
 }
 
-# ─── Picker tipo grid con iconos ──────────────────────────────────────────────
+# ── Picker tipo grid con iconos ──
 # Modos:
 #   "todos"      → todos los wallpapers, con "*" delante de los favoritos
 #   "favoritos"  → solo los wallpapers marcados como favoritos
 # En ambos casos devuelve el nombre seleccionado (o vacío si cancela).
-# Con la tecla custom "f" alterna favorito (sin aplicar el wallpaper;
-# el wallpaper se aplica con Enter sobre el mismo ítem).
-# Con la tecla custom "t" abre el selector de intervalo de rotación.
 _pick_grid() {
     local mode="${1:-todos}"
     local grid_theme
@@ -100,7 +83,6 @@ _pick_grid() {
         fi
     done < <(find "$WALL_DIR" -type f \( "${_WALL_EXTS[@]}" \) | sort)
 
-    # Construir la lista de archivos segun el modo
     local -a files=()
     if [[ "$mode" == "favoritos" ]]; then
         if [[ -f "${FAVORITES_FILE:-}" ]]; then
@@ -113,7 +95,6 @@ _pick_grid() {
             done < "$FAVORITES_FILE"
         fi
     else
-        # Recopilar todos los wallpapers (find recursivo) en un array
         local -a all_files=()
         while IFS= read -r f; do
             [[ -n "${f:-}" ]] || continue
@@ -163,7 +144,6 @@ _pick_grid() {
         -kb-custom-1 "f"
         -kb-custom-2 "t"
     )
-    # Timer de rotación: se muestra en la barra -mesg solo si está activa
     if [[ "${AUTO_ROTATE:-off}" != "off" ]]; then
         rofi_args+=( -mesg "$(_timer_mesg)" )
     fi
@@ -204,11 +184,10 @@ _pick_grid() {
     fi
 
     PICKER_ACTION="select"
-    # Quitar el indicador "*" si el favorito fue seleccionado con Enter
     echo "${selected#\*}"
 }
 
-# ─── Picker tipo lista simple (fallback o --simple) ───────────────────────────
+# ── Picker de lista simple (--simple) ──
 _pick_simple() {
     find "$WALL_DIR" -type f \( "${_WALL_EXTS[@]}" \) \
         -printf "%f\n" | sort | \
@@ -220,7 +199,7 @@ _pick_simple() {
     return 0
 }
 
-# ─── Dispatcher ───────────────────────────────────────────────────────────────
+# ── Dispatcher de la tecla custom f ──
 pick_wallpaper() {
     if $SIMPLE_MODE; then
         _pick_simple

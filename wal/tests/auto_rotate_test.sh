@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# tests/auto_rotate_test.sh — Tests del daemon de rotación automática
-# ─────────────────────────────────────────────────────────────────────────────
-# Escenarios:
-#   A1: prioridad de AUTO_ROTATE (entorno > wal.conf > default)
-#   A2: _pick_auto_interval cancelado no modifica el archivo persistido
-#   A3: "No cambiar" si escribe off; intervalo válido persiste
-#   A4: pick_random_wallpaper devuelve ruta completa existente
-#   A5: daemon con hot-reload, vencimiento y tolerancia a fallos de apply
-#   A6: daemon con wallpaper_locked no aplica
-#   A7: --auto nunca invoca rofi
-#
 # Todo se ejecuta en un temporal (TMPDIR) con fakes; no toca la config real.
 
 set -uo pipefail

@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# lib/config.sh — Variables de configuración y flags globales
-# ─────────────────────────────────────────────────────────────
 
-# ─── Archivo de configuración opcional ────────────────────────────────────────
+# ── Archivo de configuración opcional ──
 # Se lee ~/.config/wal/wal.conf (o la ruta indicada en $WAL_CONF).
 # Prioridad: variables de entorno > archivo de configuración > valores por defecto.
 
@@ -11,13 +9,11 @@ if [[ -f "$WAL_CONF" ]]; then
     while IFS= read -r _raw || [[ -n "$_raw" ]]; do
         _line="${_raw%%$'\r'}"
         _line="${_line%%#*}"
-        # Ignorar líneas vacías o sin separador de clave=valor
         [[ "$_line" == *=* ]] || continue
         _key="${_line%%=*}"
         _val="${_line#*=}"
         _key="${_key//[[:space:]]/}"
         _val="${_val//[[:space:]]/}"
-        # Quitar comillas simples o dobles del valor
         _val="${_val//\"/}"
         _val="${_val/\'/}"
         case "$_key" in
@@ -52,7 +48,7 @@ if [[ -f "$WAL_CONF" ]]; then
     done < "$WAL_CONF"
 fi
 
-# ─── Rutas y herramientas ─────────────────────────────────────────────────────
+# ── Rutas y herramientas ──
 WALL_DIR="${WALL_DIR:-${WALLPAPER_DIR:-$HOME/Pictures/wallpapers/1080p}}"
 WAL_BIN="${WAL_BIN:-/usr/bin/wal}"
 AWW_BIN="${AWW_BIN:-/usr/bin/awww}"
@@ -62,7 +58,7 @@ WAL_COLORS="${HOME}/.cache/wal/colors.sh"
 FRAME_CACHE="${HOME}/.cache/wallpaper_frames"
 FAVORITES_FILE="${HOME}/.cache/wal/favorites"
 
-# ─── Transición ───────────────────────────────────────────────────────────────
+# ── Transición ──
 TRANSITION="${WALL_TRANSITION:-wipe}"
 TRANSITION_DUR="${WALL_TRANSITION_DUR:-1}"
 TRANSITION_ANGLE="${WALL_TRANSITION_ANGLE:-45}"
@@ -70,16 +66,16 @@ TRANSITION_STEP="${WALL_TRANSITION_STEP:-255}"
 TRANSITION_FPS="${WALL_TRANSITION_FPS:-120}"
 MONITOR="${MONITOR:-*}"
 
-# ─── Historial de pywal16 ─────────────────────────────────────────────────────
+# ── Historial de pywal16 ──
 WAL_HISTORY="${HOME}/.cache/wal/wal"
 
-# ─── Estado de wallpaper / GameMode ───────────────────────────────────────────
+# ── Estado de wallpaper / GameMode ──
 LAST_MEDIA_FILE="${LAST_MEDIA_FILE:-$HOME/.cache/wal/last-media}"
 GAMEMODE_LOCK="${GAMEMODE_LOCK:-/tmp/hypr-gamemode.lock}"
 FULLSCREEN_LOCK="${FULLSCREEN_LOCK:-/tmp/hypr-fullscreen.lock}"
 WALLPAPER_LOCK="${WALLPAPER_LOCK:-/tmp/hypr-wallpaper.lock}"
 
-# ─── Flags (sobreescritos por parse_flags en flags.sh) ────────────────────────
+# ── Flags (sobreescritos por parse_flags en flags.sh) ──
 DO_PREVIEW="${DO_PREVIEW:-false}"
 SIMPLE_MODE="${SIMPLE_MODE:-false}"
 SKIP_WAL="${SKIP_WAL:-false}"

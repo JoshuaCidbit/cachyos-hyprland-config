@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# lib/flags.sh — Parseo de argumentos de línea de comandos
-# ─────────────────────────────────────────────────────────────
-#
-# Uso:
-#   source lib/flags.sh
-#   parse_flags "$@"
-#
-# Flags disponibles:
+# ── Flags disponibles ──
 #   --preview   Abre imv tras aplicar (solo imágenes estáticas)
 #   --simple    Picker de lista simple en lugar de grid con iconos
 #   --no-wal    Omite la ejecución de pywal16

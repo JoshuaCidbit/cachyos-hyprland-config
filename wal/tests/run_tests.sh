@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# tests/run_tests.sh — Runner de la suite de tests de wal
-# ─────────────────────────────────────────────────────────────────────────────
-# Tests incluidos:
-#   tests/lib_test.sh       → tests unitarios de librerías (sin deps externas)
-#   tests/picker_flow_test.sh → integración del picker con fake rofi
-#   tests/auto_rotate_test.sh → daemon --auto (hot-reload, locks, tolerancia)
-#
-# Uso:
-#   bash tests/run_tests.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

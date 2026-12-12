@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# lib/theme.sh — Tema de rofi generado dinámicamente con colores de pywal16
-# ────────────────────────────────────────────────────────────────────────
-#
 # Requiere que load_wal_colors (lib/colors.sh) haya sido llamado antes,
 # ya que usa las variables color0..color7.
-#
-# Uso:
-#   source lib/theme.sh
-#   build_grid_theme    # imprime el tema a stdout (listo para -theme-str)
+# ── Tema de rofi ──
 
 build_grid_theme() {
     cat <<EOF

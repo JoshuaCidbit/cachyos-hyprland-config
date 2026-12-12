@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# lib/colors.sh — Carga y aplicación de colores de pywal16
-# ───────────────────────────────────────────────────────
-#
-# Uso:
-#   source lib/colors.sh
 #   load_wal_colors     # expone color0..color15 al entorno actual
 
 _COLORS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,7 +38,7 @@ load_wal_colors() {
     fi
 }
 
-# ─── Aplicadores individuales ─────────────────────────────────────────────────
+# ── Paso 2: clasificación por luminancia (evita contrastes pobres) ──
 
 _apply_hyprland() {
     if ! python3 "$HOME/.config/wal/scripts/wal-to-caelestia.py"; then
@@ -102,13 +97,11 @@ _dominant_colors() {
     | while read -r _ hex; do
         local r=$((16#${hex:1:2})) g=$((16#${hex:3:2})) b=$((16#${hex:5:2}))
         local lum=$(( (r*299 + g*587 + b*114) / 1000 ))
-        # descartar muy oscuros (<35) y muy claros (>220)
         (( lum < 35 || lum > 220 )) && continue
         echo "$hex"
     done | head -n "$n"
 }
 
-# Oscurece un color hex multiplicando cada canal por un factor (0-100)
 _darken_hex() {
     local hex="$1" pct="${2:-20}"
     local r=$((16#${hex:1:2} * pct / 100))
@@ -151,7 +144,7 @@ _apply_sddm() {
     sudo -n "$SDDM_SYNC_BIN" 2>/dev/null || true
 }
 
-# ─── Orquestador ─────────────────────────────────────────────────────────────
+# ── Paso 3: aplicar la paleta a las plantillas ──
 
 apply_wal() {
     local target="$1"

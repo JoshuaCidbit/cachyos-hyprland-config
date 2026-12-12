@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# lib/auto.sh — Rotación automática de wallpapers
-# ───────────────────────────────────────────────────────────
-#
-# Funciones públicas:
-#   get_auto_interval   → imprime el intervalo en segundos (0 = desactivado)
-#   _pick_auto_interval → abre rofi para elegir el intervalo de rotación
-#   _timer_mesg         → imprime el texto del timer para el picker ("" si off)
-#   run_auto_rotation   → daemon que rota el wallpaper cada N segundos
 
 # Último instante (epoch) en que se aplicó un wallpaper por la rotación
 LAST_ROTATION_EPOCH=""
@@ -21,12 +13,6 @@ fi
 AUTO_DAEMON_LOCK="${AUTO_DAEMON_LOCK:-/tmp/hypr-wallpaper-auto.lock}"
 AUTO_TICK_SECS="${AUTO_TICK_SECS:-30}"
 
-# Intervalos disponibles (en segundos)
-#   off     → desactivado
-#   30min   → 1800
-#   1hora   → 3600
-#   2horas  → 7200
-#   24horas → 86400
 
 # Si se usa standalone, asegurar que locks.sh esté disponible
 if ! declare -F wallpaper_locked >/dev/null 2>&1; then
@@ -44,7 +30,6 @@ get_auto_interval() {
     esac
 }
 
-# Devuelve la etiqueta legible del intervalo actual
 _auto_interval_label() {
     case "${AUTO_ROTATE:-off}" in
         30min)  echo "30 min" ;;
@@ -78,7 +63,6 @@ _timer_mesg() {
     fi
 }
 
-# Abre rofi para elegir el intervalo de rotación
 _pick_auto_interval() {
     local choice rc=0
     choice="$(printf 'No cambiar\n30 min\n1 hora\n2 horas\n24 horas\n' | \
@@ -133,7 +117,6 @@ pick_random_wallpaper() {
     printf '%s\n' "$pick"
 }
 
-# Persiste el epoch de la última rotación (memoria + disco)
 _record_rotation_epoch() {
     LAST_ROTATION_EPOCH="$(date +%s)"
     mkdir -p "$(dirname "$LAST_ROTATION_EPOCH_FILE")" 2>/dev/null || true

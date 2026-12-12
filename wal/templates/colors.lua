@@ -1,13 +1,13 @@
 -- colors.lua (generado automáticamente por pywal16)
 return {{
-    -- Paleta principal
+    -- ── Paleta principal ──
     primary_paletteKeyColor          = "{color4.strip}",
     secondary_paletteKeyColor        = "{color5.strip}",
     tertiary_paletteKeyColor         = "{color6.strip}",
     neutral_paletteKeyColor          = "{color8.strip}",
     neutral_variant_paletteKeyColor  = "{color7.strip}",
 
-    -- Fondos y superficies
+    -- ── Fondos y superficies ──
     background              = "{background.strip}",
     onBackground            = "{foreground.strip}",
     surface                 = "{background.strip}",
@@ -29,7 +29,7 @@ return {{
     scrim                   = "000000",
     surfaceTint             = "{color4.strip}",
 
-    -- Colores dinámicos
+    -- ── Colores dinámicos ──
     primary              = "{color4.strip}",
     onPrimary            = "{color0.strip}",
     primaryContainer     = "{color4.strip}",
@@ -48,7 +48,7 @@ return {{
     errorContainer       = "{color1.strip}",
     onErrorContainer     = "{foreground.strip}",
 
-    -- Fixed
+    -- ── Fixed ──
     primaryFixed           = "{color4.strip}",
     primaryFixedDim        = "{color4.strip}",
     onPrimaryFixed         = "{color0.strip}",
@@ -62,7 +62,7 @@ return {{
     onTertiaryFixed        = "{color0.strip}",
     onTertiaryFixedVariant = "{color8.strip}",
 
-    -- Terminal
+    -- ── Terminal ──
     term0  = "{color0.strip}",
     term1  = "{color1.strip}",
     term2  = "{color2.strip}",
@@ -80,7 +80,7 @@ return {{
     term14 = "{color14.strip}",
     term15 = "{color15.strip}",
 
-    -- Catppuccin / Otros
+    -- ── Catppuccin / Otros ──
     rosewater = "{color15.strip}",
     flamingo  = "{color15.strip}",
     pink      = "{color13.strip}",
@@ -108,7 +108,7 @@ return {{
     mantle    = "{background.strip}",
     crust     = "{color0.strip}",
 
-    -- KDE
+    -- ── KDE ──
     klink              = "{color4.strip}",
     klinkSelection     = "{color4.strip}",
     kvisited           = "{color5.strip}",
@@ -120,7 +120,7 @@ return {{
     kpositive          = "{color2.strip}",
     kpositiveSelection = "{color2.strip}",
 
-    -- Success
+    -- ── Success ──
     success            = "{color2.strip}",
     onSuccess          = "{color0.strip}",
     successContainer   = "{color2.strip}",

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# tests/lib_test.sh — Tests unitarios de las librerías de wal (bash, sin deps)
-# ─────────────────────────────────────────────────────────────────────────────
-# Uso: source lib/... y llamar a las funciones _test_* / check_* al final.
-# Salida: exit 0 si todos pasan, 1 si hay fallas.
 
 WAL_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

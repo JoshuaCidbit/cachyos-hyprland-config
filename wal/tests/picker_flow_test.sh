@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# tests/picker_flow_test.sh — Tests de integración del picker con fake rofi
-# ─────────────────────────────────────────────────────────────────────────────
-# Escenarios:
-#   F1: flujo completo de rotación (t -> submenu 30min -> picker final con -mesg)
-#   F2: picker carga intervalo persistido desde AUTO_ROTATE_FILE
-#   F3: sin intervalo activo -> picker sin -mesg
-#   F4: tecla f -> __TOGGLE__ -> refrescar -> Enter aplica
 
 WAL_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
