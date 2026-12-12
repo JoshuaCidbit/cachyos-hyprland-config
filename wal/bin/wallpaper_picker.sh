@@ -76,9 +76,6 @@ fi
 
 # ─── Modo rotación automática ──────────────────────────────────────────────────
 if $AUTO_MODE; then
-    if [[ "${AUTO_ROTATE:-off}" == "off" ]]; then
-        _pick_auto_interval
-    fi
     run_auto_rotation
     exit 0
 fi

@@ -60,6 +60,7 @@ toggle_favorite() {
         cat "$tmp" > "$file"
         printf '%s\n' "$name" >> "$file"
     fi
+    rm -f "$tmp"
 }
 
 # ─── Intervalo de rotación persistido ──────────────────────────────────────────

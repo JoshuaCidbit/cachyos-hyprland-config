@@ -37,6 +37,7 @@ hl.on("hyprland.start", function()
 
     -- Wallpaper
     hl.exec_cmd(HOME .. "/.config/wal/bin/monitor_fullscreen.sh")
+    hl.exec_cmd(HOME .. "/.config/wal/bin/wallpaper_picker.sh --auto")
 
 end)
 

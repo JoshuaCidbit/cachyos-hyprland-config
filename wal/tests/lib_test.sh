@@ -4,17 +4,21 @@
 # Uso: source lib/... y llamar a las funciones _test_* / check_* al final.
 # Salida: exit 0 si todos pasan, 1 si hay fallas.
 
-source /home/joshua/.config/wal/lib/config.sh
-source /home/joshua/.config/wal/lib/auto.sh
-source /home/joshua/.config/wal/lib/picker.sh
-source /home/joshua/.config/wal/lib/theme.sh
-source /home/joshua/.config/wal/lib/media.sh
+WAL_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-export FAVORITES_FILE=/tmp/opencode/wal-tests/favorites
-export WALL_DIR=/tmp/opencode/wal-tests/wall
+source "${WAL_ROOT}/lib/config.sh"
+source "${WAL_ROOT}/lib/auto.sh"
+source "${WAL_ROOT}/lib/picker.sh"
+source "${WAL_ROOT}/lib/theme.sh"
+source "${WAL_ROOT}/lib/media.sh"
+
+WAL_TEST_ROOT="${WAL_TEST_ROOT:-${TMPDIR:-/tmp}/wal-tests}"
+mkdir -p "$WAL_TEST_ROOT"
+
+export FAVORITES_FILE=$WAL_TEST_ROOT/favorites
+export WALL_DIR=$WAL_TEST_ROOT/wall
 SIMPLE_MODE=false
 
-mkdir -p /tmp/opencode/wal-tests
 touch "${FAVORITES_FILE}"
 
 PASS=0; FAIL=0
@@ -52,19 +56,19 @@ AUTO_ROTATE=24h;         check "timer 24h -> HH:MM" "⏱ $(date -d "+86400 secon
 
 echo "== T5: _load_auto_rotate (recarga desde archivo persistido) =="
 AUTO_ROTATE=off
-rm -f "${AUTO_ROTATE_FILE:-/tmp/opencode/nope}"
+rm -f "${AUTO_ROTATE_FILE:-$WAL_TEST_ROOT/nope}"
 check "load: sin archivo -> off" "off" "$(_load_auto_rotate; echo "${AUTO_ROTATE:-off}")"
-echo "30min" > "${AUTO_ROTATE_FILE:-/tmp/opencode/nope}"
+echo "30min" > "${AUTO_ROTATE_FILE:-$WAL_TEST_ROOT/nope}"
 AUTO_ROTATE=off
 check "load: archivo 30min -> 30min" "30min" "$(_load_auto_rotate; echo "${AUTO_ROTATE:-off}")"
 AUTO_ROTATE=30min
-echo "24h" > "${AUTO_ROTATE_FILE:-/tmp/opencode/nope}"
+echo "24h" > "${AUTO_ROTATE_FILE:-$WAL_TEST_ROOT/nope}"
 check "load: ya activado -> conserva 30min" "30min" "$(_load_auto_rotate; echo "${AUTO_ROTATE:-off}")"
-rm -f "${AUTO_ROTATE_FILE:-/tmp/opencode/nope}"
+rm -f "${AUTO_ROTATE_FILE:-$WAL_TEST_ROOT/nope}"
 
 echo "== T6: favoritos (is_favorite / toggle_favorite) =="
 AUTO_ROTATE=off
-rm -f "${FAVORITES_FILE:-/tmp/opencode/wal-tests/favorites}"
+rm -f "${FAVORITES_FILE:-$WAL_TEST_ROOT/favorites}"
 check "is_favorite: sin archivo -> false" "false" "$(is_favorite "Alpha.jpg" && echo true || echo false)"
 toggle_favorite "Alpha.jpg"
 check "toggle: agrega favorito" "true" "$(is_favorite "Alpha.jpg" && echo true || echo false)"

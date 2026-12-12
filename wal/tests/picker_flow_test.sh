@@ -7,16 +7,25 @@
 #   F3: sin intervalo activo -> picker sin -mesg
 #   F4: tecla f -> __TOGGLE__ -> refrescar -> Enter aplica
 
-source /home/joshua/.config/wal/lib/config.sh
-source /home/joshua/.config/wal/lib/colors.sh
-source /home/joshua/.config/wal/lib/media.sh
-source /home/joshua/.config/wal/lib/picker.sh
-source /home/joshua/.config/wal/lib/auto.sh
-source /home/joshua/.config/wal/lib/theme.sh
+WAL_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-export PATH="/home/joshua/.config/wal/tests/fixtures:$PATH"
-export FAVORITES_FILE=/tmp/opencode/wal-tests/favorites
-export WALL_DIR=/tmp/opencode/wal-tests/wall
+source "${WAL_ROOT}/lib/config.sh"
+source "${WAL_ROOT}/lib/colors.sh"
+source "${WAL_ROOT}/lib/media.sh"
+source "${WAL_ROOT}/lib/picker.sh"
+source "${WAL_ROOT}/lib/auto.sh"
+source "${WAL_ROOT}/lib/theme.sh"
+
+export PATH="${WAL_ROOT}/tests/fixtures:$PATH"
+
+WAL_TEST_ROOT="${WAL_TEST_ROOT:-${TMPDIR:-/tmp}/wal-tests}"
+mkdir -p "$WAL_TEST_ROOT"
+export ROFI_CALL_COUNT="$WAL_TEST_ROOT/rofi-call-count"
+export ROFI_ARGS_LOG="$WAL_TEST_ROOT/rofi-args-log.txt"
+export ROFI_SELECTED="$WAL_TEST_ROOT/rofi-selected.txt"
+
+export FAVORITES_FILE=$WAL_TEST_ROOT/favorites
+export WALL_DIR=$WAL_TEST_ROOT/wall
 export FAKE_ROFI_RC=0
 SIMPLE_MODE=false
 
@@ -28,45 +37,45 @@ check() {
 has_mgrep() { grep -q -- -mesg "$1" 2>/dev/null && echo yes || echo no; }
 
 reset_all() {
-    rm -f /tmp/opencode/rofi-call-count /tmp/opencode/rofi-args-log.txt /tmp/opencode/rofi-selected.txt /tmp/opencode/dispatch-out.txt
-    echo "Alpha.jpg" > /tmp/opencode/rofi-selected.txt
-    rm -f "${AUTO_ROTATE_FILE:-/tmp/opencode/nope}"
+    rm -f "$WAL_TEST_ROOT/rofi-call-count" "$WAL_TEST_ROOT/rofi-args-log.txt" "$WAL_TEST_ROOT/rofi-selected.txt" "$WAL_TEST_ROOT/dispatch-out.txt"
+    echo "Alpha.jpg" > "$WAL_TEST_ROOT/rofi-selected.txt"
+    rm -f "${AUTO_ROTATE_FILE:-$WAL_TEST_ROOT/nope}"
 }
 
 echo "== F1: flujo completo de rotacion (t -> submenu 30min -> picker final con -mesg) =="
 reset_all
 export FAKE_MODE=time
 AUTO_ROTATE=off
-pick_wallpaper > /tmp/opencode/dispatch-out.txt
-check "F1 out (timer->submenu->aplica)" "Alpha.jpg" "$(cat /tmp/opencode/dispatch-out.txt)"
-check "F1 archivo persiste intervalo" "30min" "$(cat "${AUTO_ROTATE_FILE:-/tmp/opencode/nope}")"
-check "F1 -mesg en picker final (rotacion activa)" "yes" "$(has_mgrep /tmp/opencode/rofi-args-log.txt)"
+pick_wallpaper > "$WAL_TEST_ROOT/dispatch-out.txt"
+check "F1 out (timer->submenu->aplica)" "Alpha.jpg" "$(cat "$WAL_TEST_ROOT/dispatch-out.txt")"
+check "F1 archivo persiste intervalo" "30min" "$(cat "${AUTO_ROTATE_FILE:-$WAL_TEST_ROOT/nope}")"
+check "F1 -mesg en picker final (rotacion activa)" "yes" "$(has_mgrep "$WAL_TEST_ROOT/rofi-args-log.txt")"
 
 echo "== F2: picker carga intervalo persistido desde archivo =="
 reset_all
 export FAKE_MODE=""
 AUTO_ROTATE=off
-echo "30min" > "${AUTO_ROTATE_FILE:-/tmp/opencode/nope}"
-rm -f /tmp/opencode/rofi-args-log.txt
+echo "30min" > "${AUTO_ROTATE_FILE:-$WAL_TEST_ROOT/nope}"
+rm -f "$WAL_TEST_ROOT/rofi-args-log.txt"
 out2="$(_pick_grid "todos")"
 check "F2 out (seleccion desde picker)" "Alpha.jpg" "$out2"
-check "F2 -mesg presente (timer cargado desde archivo)" "yes" "$(has_mgrep /tmp/opencode/rofi-args-log.txt)"
+check "F2 -mesg presente (timer cargado desde archivo)" "yes" "$(has_mgrep "$WAL_TEST_ROOT/rofi-args-log.txt")"
 
 echo "== F3: sin intervalo activo -> picker sin -mesg =="
 reset_all
 export FAKE_MODE=""
 AUTO_ROTATE=off
-rm -f /tmp/opencode/rofi-args-log.txt
+rm -f "$WAL_TEST_ROOT/rofi-args-log.txt"
 out3="$(_pick_grid "todos")"
 check "F3 out" "Alpha.jpg" "$out3"
-check "F3 -mesg ausente (rotacion off)" "no" "$(has_mgrep /tmp/opencode/rofi-args-log.txt)"
+check "F3 -mesg ausente (rotacion off)" "no" "$(has_mgrep "$WAL_TEST_ROOT/rofi-args-log.txt")"
 
 echo "== F4: flujo f -> __TOGGLE__ -> refrescar -> Enter aplica =="
 reset_all
 export FAKE_MODE=f
 AUTO_ROTATE=off
-echo "Beta.jpg" > /tmp/opencode/favs
-echo "Beta.jpg" > /tmp/opencode/rofi-selected.txt
+echo "Beta.jpg" > "$WAL_TEST_ROOT/favs"
+echo "Beta.jpg" > "$WAL_TEST_ROOT/rofi-selected.txt"
 out4="$(pick_wallpaper)"
 check "F4 out (f->toggle->refresh->aplica Beta)" "Beta.jpg" "$out4"
 

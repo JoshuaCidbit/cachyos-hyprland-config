@@ -27,7 +27,7 @@ if status is-interactive
     abbr ll 'ls -l'
     abbr la 'ls -a'
     abbr lla 'ls -la'
-    abbr lmstudio 'nohup env __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia lm-studio > /dev/null 2>&1 & disown'
+    abbr lmstudio 'nohup lm-studio > /dev/null 2>&1 & disown'
     abbr code 'codium'
     abbr ps 'sudo pacman -S'
     abbr pr 'sudo pacman -R'

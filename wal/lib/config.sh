@@ -87,6 +87,6 @@ KILL_MODE="${KILL_MODE:-false}"
 RESTORE_MODE="${RESTORE_MODE:-false}"
 DRY_RUN="${DRY_RUN:-false}"
 AUTO_MODE="${AUTO_MODE:-false}"
-AUTO_ROTATE="${WALL_AUTO_ROTATE:-off}"
-AUTO_ROTATE_FILE="${HOME}/.cache/wal/auto-rotate.conf"
+AUTO_ROTATE="${AUTO_ROTATE:-off}"
+AUTO_ROTATE_FILE="${AUTO_ROTATE_FILE:-${HOME}/.cache/wal/auto-rotate.conf}"
 

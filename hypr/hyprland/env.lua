@@ -16,22 +16,30 @@ local function kernel_module_loaded(name)
     return false
 end
  
+local function va_driver_available(name)
+    local f = io.open("/usr/lib/dri/" .. name .. "_drv_video.so", "r")
+    if f then
+        f:close()
+        return true
+    end
+    return false
+end
+ 
 local has_nvidia = kernel_module_loaded("nvidia")
 local has_amd    = kernel_module_loaded("amdgpu")
  
 if has_nvidia then
-    hl.env("LIBVA_DRIVER_NAME",         "nvidia")
+    if va_driver_available("nvidia") then
+        hl.env("LIBVA_DRIVER_NAME", "nvidia")
+    end
     hl.env("GBM_BACKEND",               "nvidia-drm")
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
     hl.env("__GL_GSYNC_ALLOWED", "1")
     hl.env("__GL_VRR_ALLOWED",   "1")
     hl.env("AQ_FORCE_LINEAR_BLIT", "0")
     hl.env("NVD_BACKEND", "direct")
-end
- 
-if has_amd then
+elseif has_amd then
     hl.env("LIBVA_DRIVER_NAME", "radeonsi")
-    hl.env("VDPAU_DRIVER",      "radeonsi")
 end
 
 -- Themes
@@ -57,7 +65,6 @@ hl.env("XDG_DATA_DIRS", "/var/lib/flatpak/exports/share:" .. HOME .. "/.local/sh
 -- Pipewire
 hl.env("QT_WAYLAND_FORCE_DPI", "physical")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
-hl.env("NVD_BACKEND", "direct")
 
 -- Others
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")

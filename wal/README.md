@@ -6,7 +6,8 @@ Sistema de wallpapers y temas de color unificado sobre **pywal16**.
 - Toda la paleta de color sale de **pywal16** (`/usr/bin/wal`) y se propaga a
   Hyprland, kitty, btop, cava, SDDM, fastfetch, etc. (un solo tema, sin selección
   selectiva).
-- **Rotación automática** de wallpapers con temporizador visible en el picker.
+- **Rotación automática** de wallpapers con temporizador visible en el picker;
+  el daemon lo arranca el `exec` de Hyprland (`--auto`).
 
 ## Requisitos
 
@@ -47,12 +48,22 @@ El prompt es limpio: `select wallpaper...`.
 | `--kill` | Mata `mpvpaper` (bind de fullscreen / Win+Shift+W) |
 | `--restore` | Restaura el último wallpaper animado |
 | `--dry-run` | Muestra qué haría sin aplicar nada |
-| `--auto` | Modo rotación automática (elige intervalo por rofi) |
+| `--auto` | Modo **daemon** de rotación automática (sin UI; lo lanza el `exec` de Hyprland) |
 
 ### Rotación automática
 
 - Intervalos: `No cambiar`, `30 min`, `1 hora`, `2 horas`, `24 horas`.
 - Al elegir uno con `t`, se persiste en `~/.cache/wal/auto-rotate.conf`.
+- El daemon `--auto` (arrancado desde `~/.config/hypr/hyprland/execs.lua`, junto a
+  `monitor_fullscreen.sh`) relee ese archivo en cada tick: el intervalo elegido
+  con `t` **aplica en caliente**, sin reiniciar nada. Con el intervalo en `off`
+  el daemon sigue vivo esperando a que se active; nunca abre rofi.
+- El daemon es un singletón (`flock` sobre `/tmp/hypr-wallpaper-auto.lock`),
+  aplica un wallpaper aleatorio al vencer el plazo, salta el cambio si hay
+  fullscreen/GameMode y sobrevive a un fallo puntual de `apply_wallpaper`.
+- `~/.cache/wal/last-rotation-epoch` ancla el próximo cambio entre sesiones.
+- Cancelar el submenú de intervalos (Esc) no modifica la configuración; solo
+  `No cambiar` la pone en `off`.
 - El picker muestra el temporizador en la barra `-mesg` de rofi solo si la
   rotación está activa (`⏱ HH:MM` ≥ 1 h, `⏱ N min` < 1 h).
 - Al arrancar el picker se recarga el intervalo persistido (fix: tras elegir
@@ -82,8 +93,11 @@ El prompt es limpio: `select wallpaper...`.
 | `RESTORE_MODE` | `false` | Restaurar último animado |
 | `DRY_RUN` | `false` | Modo prueba |
 | `AUTO_MODE` | `false` | Rotación automática |
-| `AUTO_ROTATE` | `off` | Intervalo: `off`, `30min`, `1h`, `2h`, `24h` |
+| `AUTO_ROTATE` | `off` | Intervalo: `off`, `30min`, `1h`, `2h`, `24h` (entorno > `wal.conf` > default) |
 | `AUTO_ROTATE_FILE` | `~/.cache/wal/auto-rotate.conf` | Archivo persistido del intervalo |
+| `AUTO_TICK_SECS` | `30` | Periodo de sondeo del daemon `--auto` (s) |
+| `LAST_ROTATION_EPOCH_FILE` | `~/.cache/wal/last-rotation-epoch` | Epoch del último cambio |
+| `AUTO_DAEMON_LOCK` | `/tmp/hypr-wallpaper-auto.lock` | Lock de singletón del daemon |
 | `FAVORITES_FILE` | `~/.cache/wal/favorites` | Archivo de favoritos |
 | `WAL_HISTORY` | `~/.cache/wal/wal` | Historial de pywal16 |
 | `WAL_CONF` | `~/.config/wal/wal.conf` | Archivo de configuración |
@@ -114,4 +128,8 @@ bash tests/run_tests.sh
 
 - `tests/lib_test.sh` → tests unitarios de librerías.
 - `tests/picker_flow_test.sh` → integración del picker con fake rofi.
+- `tests/auto_rotate_test.sh` → daemon `--auto` (hot-reload, locks, no-UI, tolerancia a fallos).
 - `tests/fixtures/rofi` → fake de rofi (inyecta selección vía archivo).
+- El runner crea una raíz temporal con `mktemp -d` (respeta `TMPDIR`), aísla
+  `HOME` bajo ella y la borra con un `trap` en `EXIT`: la suite no toca la
+  config real.

@@ -128,4 +128,8 @@ return {
 
     -- gamemode
     kbGameMode                 = "SUPER + G",
+
+    -- dictado (Handy: transcripción local + post-proceso por OpenRouter)
+    kbDictado                  = "SUPER + SHIFT + D",
+    kbDictadoCrudo             = "SUPER + SHIFT + ALT + D",
 }
