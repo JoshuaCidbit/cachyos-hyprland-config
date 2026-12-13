@@ -35,6 +35,20 @@ if status is-interactive
     abbr download 'aria2c -x 16 -s 16 -c '
     abbr update 'flatpak update --noninteractive && flatpak uninstall --unused --noninteractive && yay -Syu --noconfirm && yay -Yc --noconfirm'
 
+    # Sunshine: arranque manual del servicio (el autoarranque esta deshabilitado).
+    # fish no permite abbr con espacios ("sunshine start"), asi que se usa una
+    # funcion que hace lo mismo y deja el binario real para otros subcomandos.
+    function sunshine
+        switch "$argv[1]"
+            case start
+                systemctl --user start app-dev.lizardbyte.app.Sunshine.service
+            case stop
+                systemctl --user stop app-dev.lizardbyte.app.Sunshine.service
+            case '*'
+                command sunshine $argv
+        end
+    end
+
     # Custom colours
     if set -q KITTY_LISTEN_ON
         kitty @ --to $KITTY_LISTEN_ON set-colors --all ~/.cache/wal/colors-kitty.conf 2>/dev/null
