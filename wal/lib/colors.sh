@@ -41,13 +41,29 @@ load_wal_colors() {
 # ── Paso 2: clasificación por luminancia (evita contrastes pobres) ──
 
 _apply_hyprland() {
-    if ! python3 "$HOME/.config/wal/scripts/wal-to-caelestia.py"; then
+    if ! python3 "$HOME/.config/wal/scripts/wal-to-hyprland.py"; then
         return 0
     fi
     if gamemode_active; then
         return 0
     fi
     hyprctl reload || true
+}
+
+# Puente pywal → Lucid: convierte los 16 colores de wal en la paleta M3 que lee
+# Quickshell, marca el tema activo como "pywal" y deja que apply-theme.sh
+# repinte el shell y las apps que Lucid renderiza (gtk, kitty, qt6ct…).
+# Silencioso si Lucid no está instalado.
+_apply_lucid() {
+    local gen="${HOME}/.config/lucid/gen-pywal-palette.py"
+    local apply="${HOME}/.config/lucid/apply-theme.sh"
+    local mode
+    [[ -x "$gen" && -x "$apply" ]] || return 0
+    mode=$(cat "${HOME}/.cache/current_mode" 2>/dev/null || true)
+    [[ "$mode" == "light" ]] || mode="dark"
+    "$gen" "$mode" >/dev/null 2>&1 || return 0
+    printf 'pywal\n' > "${HOME}/.cache/current_theme"
+    "$apply" pywal "$mode" >/dev/null 2>&1 || true
 }
 
 _apply_terminals() {
@@ -166,4 +182,5 @@ apply_wal() {
     _apply_btop
     _apply_cava
     _apply_sddm "$target"
+    _apply_lucid
 }

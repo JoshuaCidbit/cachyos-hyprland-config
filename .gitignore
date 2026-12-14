@@ -1,2 +1,7 @@
 /scripts/
 /foot/colors-pywal.ini
+
+# artefactos que Lucid regenera sola (monitores, atajos de sus ajustes, glass)
+/hypr/colors.conf
+/hypr/lucid-*.lua
+/hypr/hyprland.lua.pre-lucid-*

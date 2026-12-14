@@ -5,7 +5,6 @@ local HOME = os.getenv("HOME")
 hl.on("hyprland.start", function()
     -- Keyring and auth
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
-    hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
 
     -- Wayland
     hl.exec_cmd("dbus-update-activation-environment --all")
@@ -33,7 +32,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("mpris-proxy")
 
     -- Start shell
-    hl.exec_cmd("caelestia shell -d")
+    hl.exec_cmd(HOME .. "/.config/lucid/launch-shell.sh -d")
 
     -- Wallpaper
     hl.exec_cmd(HOME .. "/.config/wal/bin/monitor_fullscreen.sh")

@@ -1,42 +1,23 @@
 #!/usr/bin/env bash
-# Shared wallpaper/GameMode locks and Caelestia IPC sync.
+# Shared wallpaper/GameMode locks. GameMode state lives in Lucid's runtime
+# marker, with a lock file as a fallback for scripts that run outside a session.
 
 GAMEMODE_LOCK="${GAMEMODE_LOCK:-/tmp/hypr-gamemode.lock}"
 FULLSCREEN_LOCK="${FULLSCREEN_LOCK:-/tmp/hypr-fullscreen.lock}"
 WALLPAPER_LOCK="${WALLPAPER_LOCK:-/tmp/hypr-wallpaper.lock}"
+LUCID_GAMEMODE_MARKER="${LUCID_GAMEMODE_MARKER:-${XDG_RUNTIME_DIR:-/tmp}/lucid-gamemode}"
 
-# 0 = enabled, 1 = disabled, 2 = unknown.
-gamemode_ipc_enabled() {
-    local out
-    if ! out="$(timeout 2 caelestia shell gameMode isEnabled 2>/dev/null)"; then
-        return 2
-    fi
-    case "${out,,}" in
-        true|1)  return 0 ;;
-        false|0) return 1 ;;
-        *)       return 2 ;;
-    esac
+gamemode_active() {
+    [[ -f "$LUCID_GAMEMODE_MARKER" || -f "$GAMEMODE_LOCK" ]]
 }
 
 sync_gamemode_lock() {
-    local rc=0
-    gamemode_ipc_enabled || rc=$?
-    case "$rc" in
-        0) touch "$GAMEMODE_LOCK" ;;
-        1) rm -f "$GAMEMODE_LOCK" ;;
-        *) : ;;
-    esac
+    if [[ -f "$LUCID_GAMEMODE_MARKER" ]]; then
+        touch "$GAMEMODE_LOCK"
+    else
+        rm -f "$GAMEMODE_LOCK"
+    fi
     return 0
-}
-
-gamemode_active() {
-    local rc=0
-    gamemode_ipc_enabled || rc=$?
-    case "$rc" in
-        0) return 0 ;;
-        1) return 1 ;;
-        *) [[ -f "$GAMEMODE_LOCK" ]] ;;
-    esac
 }
 
 fullscreen_active() {

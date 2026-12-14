@@ -43,7 +43,7 @@ source "${LIB_DIR}/backend.sh"
 # shellcheck source=../lib/picker.sh
 source "${LIB_DIR}/picker.sh"
 
-# ── 9. Locks y sincronización con Caelestia ──
+# ── 9. Locks y sincronización con el GameMode de Lucid ──
 # shellcheck source=../lib/auto.sh
 source "${LIB_DIR}/auto.sh"
 

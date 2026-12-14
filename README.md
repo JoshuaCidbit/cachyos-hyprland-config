@@ -1,2 +1,2 @@
 # cachyos-hyprland-config
-configuraciones propias para hyprland con caelestia
+configuraciones propias para hyprland con Lucid

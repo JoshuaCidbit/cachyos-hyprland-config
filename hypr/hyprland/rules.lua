@@ -125,6 +125,5 @@ hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 80%", blu
 hl.layer_rule({ match = { namespace = "^mpvpaper$" },    no_anim = true })
 hl.layer_rule({ match = { namespace = "^awww-daemon$" }, no_anim = true })
 
--- Shell
-hl.layer_rule({ match = { namespace = "caelestia-(border-exclusion|area-picker)" }, no_anim = true })
-hl.layer_rule({ match = { namespace = "caelestia-(drawers|background)" }, animation = "fade" })
+-- Shell (Lucid): el puntero del escritorio aparece con el clic, sin desvanecido
+hl.layer_rule({ match = { namespace = "lucid-pointer" }, no_anim = true })
