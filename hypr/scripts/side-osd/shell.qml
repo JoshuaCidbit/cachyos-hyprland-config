@@ -1,0 +1,200 @@
+// side-osd — the volume, microphone and brightness bands on the right edge, a
+// strip's hover away. it runs as its own quickshell instance, from a path
+// lucid's updater never touches: that one replaces ~/.config/quickshell
+// wholesale, so anything added in there would be gone after an update.
+//
+// hover the strip and the card unfolds; the wheel moves a band in ten percent
+// steps, a click on a band jumps to it, a click on the volume knob mutes.
+// brightness follows whatever the machine offers: a real backlight through
+// brightnessctl, or ddcutil for a desktop monitor. with neither, its band
+// steps aside and the card shows the sound alone.
+//
+// the palette (Scheme), the design tokens (Style) and the three providers
+// (Volume, Microphone, Brightness) live in their own files beside this one.
+
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs
+
+ShellRoot {
+    id: root
+
+    // a notch of the wheel: ten percent, the step lucid's osd uses
+    readonly property int step: 10
+
+    // ── the windows ───────────────────────────────────────────────────────
+    // one strip and one card per screen. both windows are fully transparent;
+    // only the bands themselves draw, so there is no card to give the
+    // surface away when the pointer is elsewhere
+    Variants {
+        id: perScreenVariants
+
+        model: Quickshell.screens
+
+        // a Scope, not a PanelWindow: a bare window here would map a 100x100
+        // surface in the middle of the screen (the white square)
+        Scope {
+            id: perScreen
+
+            required property var modelData
+
+            property bool shown: false
+            readonly property var screen: perScreen.modelData
+
+            onShownChanged: {
+                if (perScreen.shown)
+                    Brightness.read();
+            }
+
+            // the strip is the whole trigger: a finger of the right edge, at
+            // the height the bands open to. it draws nothing at all — fully
+            // transparent, even on hover — so dark wallpapers never show a
+            // block where the bands will appear
+            PanelWindow {
+                id: stripWin
+
+                screen: perScreen.screen
+                implicitWidth: 12
+                implicitHeight: Style.dp(264)
+                color: "transparent"
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.namespace: "lucid-side-osd"
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                anchors {
+                    top: true
+                    right: true
+                }
+                margins.top: Math.round((stripWin.screen ? stripWin.screen.height : 1080) / 2 - stripWin.implicitHeight / 2)
+                margins.right: 0
+
+                Item {
+                    anchors.fill: parent
+
+                    HoverHandler {
+                        id: stripHover
+
+                        onHoveredChanged: {
+                            if (hovered)
+                                perScreen.shown = true;
+                            else if (!cardHover.hovered)
+                                perScreen.shown = false;
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        // the wheel over the strip is the volume, the band
+                        // the band lucid puts in the same place
+                        onWheel: (wheel) => {
+                            if (wheel.angleDelta.y === 0 && wheel.pixelDelta.y === 0)
+                                return;
+
+                            const up = wheel.angleDelta.y > 0 || (wheel.angleDelta.y === 0 && wheel.pixelDelta.y > 0);
+                            Volume.adjust(up ? root.step : -root.step);
+                        }
+                    }
+                }
+            }
+
+            // the card window. it stays mapped, so the slide in and out can be
+            // animated, and an empty mask keeps it from taking a click while
+            // it is away. the window itself is transparent: the bands are the
+            // only thing that draws
+            PanelWindow {
+                id: cardWin
+
+                screen: perScreen.screen
+                implicitWidth: card.width + Style.dp(16)
+                implicitHeight: card.height + Style.dp(16)
+                color: "transparent"
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.namespace: "lucid-side-osd"
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                mask: perScreen.shown ? null : cardPass
+                anchors {
+                    top: true
+                    right: true
+                }
+                margins.top: Math.round((cardWin.screen ? cardWin.screen.height : 1080) / 2 - cardWin.implicitHeight / 2)
+                margins.right: 6
+
+                Region {
+                    id: cardPass
+                }
+
+                Item {
+                    anchors.fill: parent
+
+                    HoverHandler {
+                        id: cardHover
+
+                        onHoveredChanged: {
+                            if (hovered)
+                                perScreen.shown = true;
+                            else if (!stripHover.hovered)
+                                perScreen.shown = false;
+                        }
+                    }
+
+                    // a transparent host: no fill, no border, no radius of its
+                    // own. it only positions the bands and carries the slide
+                    Item {
+                        id: card
+
+                        width: row.implicitWidth
+                        height: row.implicitHeight
+                        x: perScreen.shown ? Style.dp(8) : cardWin.width
+
+                        Behavior on x {
+                            NumberAnimation {
+                                duration: 240
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Row {
+                            id: row
+
+                            anchors.centerIn: parent
+                            spacing: Style.dp(18)
+
+                            Band {
+                                value: Volume.percent / 100
+                                glyph: Volume.muted ? "volume_off" : "volume_up"
+                                dim: Volume.muted
+
+                                onMoved: (v) => Volume.setPercent(Math.round(v * 100))
+                                onBumped: (delta) => Volume.adjust(delta)
+                                onTapped: Volume.toggleMute()
+                            }
+
+                            Band {
+                                visible: Microphone.present
+                                value: Microphone.percent / 100
+                                glyph: Microphone.muted ? "mic_off" : "mic"
+                                dim: Microphone.muted
+
+                                onMoved: (v) => Microphone.setPercent(Math.round(v * 100))
+                                onBumped: (delta) => Microphone.adjust(delta)
+                                onTapped: Microphone.toggleMute()
+                            }
+
+                            Band {
+                                visible: Brightness.available
+                                value: Brightness.percent / 100
+                                glyph: "brightness_5"
+
+                                onMoved: (v) => Brightness.setPercent(Math.round(v * 100))
+                                onBumped: (delta) => Brightness.setPercent(Brightness.percent + delta)
+                                onReleased: Brightness.read()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
