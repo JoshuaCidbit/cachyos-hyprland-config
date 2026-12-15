@@ -1,7 +1,21 @@
-/scripts/
-/foot/colors-pywal.ini
-
-# artefactos que Lucid regenera sola (monitores, atajos de sus ajustes, glass)
+# ── artefactos que Lucid / Lucid Settings regenera en cada cambio ──
+# (colores de matugen, monitores, ajustes, glass… se recrean solos)
 /hypr/colors.lua
 /hypr/lucid-*.lua
 /hypr/hyprland.lua.pre-lucid-*
+
+# ── generados en runtime con la paleta/pywal de CADA máquina ──
+# se recrean al aplicar un wallpaper (wal/lib/colors.sh), así que fuera del
+# repo para que otra instalación nazca con sus propios valores
+/hypr/scheme/current.lua
+/btop/themes/pywal.theme
+/cava/config
+/fastfetch/config.jsonc
+/fish/fish_variables
+
+# ── terminal temporal de pywal (foot) ──
+/foot/colors-pywal.ini
+
+# ── bytecode / basura ──
+__pycache__/
+*.pyc

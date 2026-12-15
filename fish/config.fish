@@ -62,8 +62,8 @@ end
 fish_add_path --append $HOME/.lmstudio/bin
 
 # Added by LM Studio CLI (lms)
-set -gx PATH $PATH /home/joshua/.lmstudio/bin
+set -gx PATH $PATH $HOME/.lmstudio/bin
 # End of LM Studio CLI section
 
 # OmniRoute:
-set -gx DATA_DIR /home/joshua/.config/omniroute
+set -gx DATA_DIR $HOME/.config/omniroute

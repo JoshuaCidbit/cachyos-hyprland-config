@@ -1,9 +1,9 @@
--- Special workspaces con auto-lanzado (equivalente a `caelestia toggle <name>`).
+-- Special workspaces con auto-lanzado (toggle + lanzar la app si no corre).
 --
 -- Reglas de ventana: hypr/hyprland/rules.lua (music/sysmon/communication/todo).
 -- Cada toggle: si el special ya está visible -> se oculta; si la app no corre,
 -- se lanza (las window rules la colocan en su special); si corre en otro
--- workspace, se trae. Sin dependencias de Caelestia ni de lucid-specials.lua.
+-- workspace, se trae. Sin dependencias de lucid-specials.lua.
 
 local M = {}
 
