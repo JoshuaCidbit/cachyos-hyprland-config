@@ -34,6 +34,9 @@ hl.on("hyprland.start", function()
     -- Start shell
     hl.exec_cmd(HOME .. "/.config/lucid/launch-shell.sh -d")
 
+    -- Right-edge OSD (volume, microphone, brightness)
+    hl.exec_cmd(HOME .. "/.config/hypr/scripts/side-osd/launch-side-osd.sh")
+
     -- Wallpaper
     hl.exec_cmd(HOME .. "/.config/wal/bin/monitor_fullscreen.sh")
     hl.exec_cmd(HOME .. "/.config/wal/bin/wallpaper_picker.sh --auto")
