@@ -80,11 +80,12 @@ El prompt es limpio: `select wallpaper...`.
 | Variable | Default | Descripción |
 |---|---|---|
 | `WAL_BIN` | `/usr/bin/wal` | Binario de pywal16 |
-| `WALL_DIR` | `~/.pictures/wallpapers/1080p` (`WALLPAPER_DIR`) | Directorio de wallpapers |
-| `WALL_TRANSITION` | `wipe` | Transición: `wipe\|fade\|slide\|none` |
+| `WALL_DIR` | `~/Pictures/wallpapers/1440p` (`WALLPAPER_DIR`) | Directorio de wallpapers |
+| `WALL_TRANSITION` | `wipe` | Transición: `none\|simple\|fade\|left\|right\|top\|bottom\|wipe\|wave\|grow\|center\|any\|outer\|random` |
 | `WALL_TRANSITION_DUR` | `1` | Duración de transición (s) |
-| `WALL_TRANSITION_ANGLE` | `45` | Ángulo del barrido en grados (solo `wipe`/`wave`): `0`=derecha→izquierda, `90`=arriba→abajo, `270`=abajo→arriba, `45`=arriba derecha → abajo izquierda |
+| `WALL_TRANSITION_ANGLE` | `45` | Ángulo del barrido en grados (solo `wipe`/`wave`): `0`=derecha→izquierda, `90`=arriba→abajo, `180`=izquierda→derecha, `270`=abajo→arriba, `45`=arriba derecha → abajo izquierda (efecto página) |
 | `WALL_TRANSITION_STEP` | `90` | Paso de interpolación por frame (para `wipe`/`wave`: `255`=rasgado nítido, `90`=ligero desenfoque) |
+| `WALL_TRANSITION_FPS` | `60` | FPS de la transición (se pasa a awww) |
 | `MONITOR` | `*` | Monitor Hyprland |
 | `SIMPLE_MODE` | `false` | Picker simple |
 | `DO_PREVIEW` | `false` | Preview con imv |
@@ -113,10 +114,11 @@ Formato `CLAVE=valor`. Prioridad: variables de entorno > archivo > defaults.
 | Clave | Default | Descripción |
 |---|---|---|
 | `WALL_DIR` | … | Directorio de wallpapers |
-| `WALL_TRANSITION` | `wipe` | Transición |
+| `WALL_TRANSITION` | `wipe` | Transición (ver tipos válidos en la tabla de variables de entorno) |
 | `WALL_TRANSITION_DUR` | `1` | Duración (s) |
-| `WALL_TRANSITION_ANGLE` | `45` | Ángulo del barrido (grados; solo `wipe`/`wave`) |
+| `WALL_TRANSITION_ANGLE` | `45` | Ángulo del barrido (grados; solo `wipe`/`wave`): `0`=derecha→izquierda, `45`=arriba derecha → abajo izquierda (efecto página) |
 | `WALL_TRANSITION_STEP` | `90` | Paso de interpolación por frame (para `wipe`/`wave`: `255`=rasgado nítido, `90`=desenfoque suave) |
+| `WALL_TRANSITION_FPS` | `60` | FPS de la transición (se pasa a awww) |
 | `MONITOR` | `*` | Monitor |
 | `WALL_AUTO_ROTATE` | `off` | Intervalo inicial |
 

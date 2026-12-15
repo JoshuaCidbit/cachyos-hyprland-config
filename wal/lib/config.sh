@@ -49,7 +49,7 @@ if [[ -f "$WAL_CONF" ]]; then
 fi
 
 # ── Rutas y herramientas ──
-WALL_DIR="${WALL_DIR:-${WALLPAPER_DIR:-$HOME/Pictures/wallpapers/1080p}}"
+WALL_DIR="${WALL_DIR:-${WALLPAPER_DIR:-$HOME/Pictures/wallpapers/1440p}}"
 WAL_BIN="${WAL_BIN:-/usr/bin/wal}"
 AWW_BIN="${AWW_BIN:-/usr/bin/awww}"
 IMV_BIN="${IMV_BIN:-imv}"

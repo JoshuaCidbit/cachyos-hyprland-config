@@ -16,6 +16,14 @@
 # ── terminal temporal de pywal (foot) ──
 /foot/colors-pywal.ini
 
+# ── kitty generado por Lucid / matugen ──
+# lucid-glass.conf lo escribe el slider Glass de Lucid;
+# kitty.conf.pre-lucid-glass es el backup que crea Glass.qml antes del include;
+# matugen-colors.conf es la paleta que se regenera con cada wallpaper
+/kitty/lucid-glass.conf
+/kitty/*.pre-lucid-*
+/kitty/matugen-colors.conf
+
 # ── bytecode / basura ──
 __pycache__/
 *.pyc

@@ -18,7 +18,8 @@ MPVPAPER_LOG="${MPVPAPER_LOG:-${HOME}/.cache/wal/mpvpaper.log}"
 : "${TRANSITION:=wipe}"
 : "${TRANSITION_DUR:=1}"
 : "${TRANSITION_ANGLE:=45}"
-: "${TRANSITION_STEP:=255}"
+: "${TRANSITION_STEP:=90}"
+: "${TRANSITION_FPS:=60}"
 : "${MONITOR:=*}"
 : "${AWW_BIN:=awww}"
 
@@ -95,6 +96,7 @@ apply_image() {
         targs+=(--transition-angle "$TRANSITION_ANGLE")
     fi
     targs+=(--transition-step "$TRANSITION_STEP")
+    targs+=(--transition-fps "$TRANSITION_FPS")
     "$AWW_BIN" "${targs[@]}" 2>/dev/null
 }
 
@@ -110,8 +112,7 @@ apply_video() {
     frame="$(get_or_create_frame "$path" 2>/dev/null || true)"
     if [[ -n "$frame" && -f "$frame" ]]; then
         ensure_awww_daemon || true
-        "$AWW_BIN" img "$frame" \
-            --transition-type fade --transition-duration 0.4 2>/dev/null || true
+        "$AWW_BIN" img "$frame" --transition-type none 2>/dev/null || true
         sleep 0.1
     fi
 
@@ -175,7 +176,7 @@ apply_wallpaper() {
 restore_last_media() {
     local path="" last="" base="" stem="" candidate=""
     local wal_history="${WAL_HISTORY:-${HOME}/.cache/wal/wal}"
-    local wall_dir="${WALL_DIR:-${HOME}/Pictures/wallpapers/1080p}"
+    local wall_dir="${WALL_DIR:-${HOME}/Pictures/wallpapers/1440p}"
 
     if [[ -f "$LAST_MEDIA_FILE" ]]; then
         IFS= read -r path < "$LAST_MEDIA_FILE" || true

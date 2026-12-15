@@ -7,6 +7,7 @@ source "${WAL_ROOT}/lib/auto.sh"
 source "${WAL_ROOT}/lib/picker.sh"
 source "${WAL_ROOT}/lib/theme.sh"
 source "${WAL_ROOT}/lib/media.sh"
+source "${WAL_ROOT}/lib/backend.sh"
 
 WAL_TEST_ROOT="${WAL_TEST_ROOT:-${TMPDIR:-/tmp}/wal-tests}"
 mkdir -p "$WAL_TEST_ROOT"
@@ -70,6 +71,46 @@ toggle_favorite "Alpha.jpg"
 check "toggle: agrega favorito" "true" "$(is_favorite "Alpha.jpg" && echo true || echo false)"
 toggle_favorite "Alpha.jpg"
 check "toggle: quita favorito" "false" "$(is_favorite "Alpha.jpg" && echo true || echo false)"
+
+echo "== T7: apply_image pasa transición/ángulo/step/fps a awww =="
+FAKE_AWW="$WAL_TEST_ROOT/fake-awww"
+cat > "$FAKE_AWW" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "${FAKE_AWW_ARGS:?}"
+EOF
+chmod +x "$FAKE_AWW"
+export FAKE_AWW_ARGS="$WAL_TEST_ROOT/awww-args"
+rm -f "$FAKE_AWW_ARGS"
+
+# Evitar efectos reales (daemon/pkill de mpvpaper) y usar el binario falso
+stop_video_backend() { :; }
+ensure_awww_daemon() { return 0; }
+AWW_BIN="$FAKE_AWW"
+TRANSITION="wipe"; TRANSITION_DUR=1; TRANSITION_ANGLE=45
+TRANSITION_STEP=90; TRANSITION_FPS=60
+DRY_RUN=false
+img="$WAL_TEST_ROOT/fake-wallpaper.jpg"; : > "$img"
+apply_image "$img"
+args="$(tr '\n' ' ' < "$FAKE_AWW_ARGS" 2>/dev/null || true)"
+check "apply_image: --transition-type wipe"      "true" "$([[ $args == *"--transition-type wipe"* ]] && echo true || echo false)"
+check "apply_image: --transition-angle 45"       "true" "$([[ $args == *"--transition-angle 45"* ]] && echo true || echo false)"
+check "apply_image: --transition-step 90"        "true" "$([[ $args == *"--transition-step 90"* ]] && echo true || echo false)"
+check "apply_image: --transition-fps 60"         "true" "$([[ $args == *"--transition-fps 60"* ]] && echo true || echo false)"
+
+echo "== T8: apply_video (fullscreen/locked) usa corte seco, no fundido =="
+FRAME_CACHE="$WAL_TEST_ROOT/frames"
+mkdir -p "$FRAME_CACHE"
+: > "$FRAME_CACHE/fake-clip.png"        # frame ya cacheado -> no invoca ffmpeg
+rm -f "$FAKE_AWW_ARGS"
+wallpaper_locked() { return 0; }        # simular fullscreen/GameMode
+vid="$WAL_TEST_ROOT/fake-clip.mp4"; : > "$vid"
+apply_video "$vid"; rc=$?
+args_v="$(tr '\n' ' ' < "$FAKE_AWW_ARGS" 2>/dev/null || true)"
+check "apply_video locked: rc 0"                       "0"     "$rc"
+check "apply_video locked: deja el frame (awww img)"   "true"  "$([[ $args_v == *"fake-clip.png"* ]] && echo true || echo false)"
+check "apply_video locked: --transition-type none"     "true"  "$([[ $args_v == *"--transition-type none"* ]] && echo true || echo false)"
+check "apply_video locked: sin fade"                   "false" "$([[ $args_v == *"fade"* ]] && echo true || echo false)"
+check "apply_video locked: sin --transition-duration"  "false" "$([[ $args_v == *"--transition-duration"* ]] && echo true || echo false)"
 
 echo "== RESULT: lib_test pass=${PASS} fail=${FAIL}"
 [[ $FAIL -eq 0 ]]
