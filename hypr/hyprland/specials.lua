@@ -10,7 +10,7 @@ local M = {}
 -- comando a lanzar si la app no está abierta (el class debe coincidir con
 -- el de rules.lua para que la window rule la mande al special correcto).
 local apps = {
-    sysmon        = { cmd = "foot -a btop -T btop fish -C exec btop",
+    sysmon        = { cmd = "foot -a btop -T btop btop",
                       class = { "btop" } },
     music         = { cmd = "spotify",
                       class = { "spotify" },

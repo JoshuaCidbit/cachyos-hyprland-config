@@ -7,22 +7,6 @@ package.loaded["scheme.current"] = nil
 package.loaded["scheme.colors"] = nil
 package.loaded["variables"] = nil
 
--- Create a file if it doesn't exist, optionally with initial content
-local function maybe_create(file, content)
-    local f = io.open(file)
-
-    if f then
-        f:close()
-        return
-    end
-
-    f = io.open(file, "w")
-    if f then
-        if content then f:write(content) end
-        f:close()
-    end
-end
-
 -- Copy src to dst, but only if dst doesn't already exist
 local function maybe_copy(src, dst)
     local out = io.open(dst)
@@ -45,16 +29,6 @@ end
 -- Maybe set current colours to defaults
 maybe_copy(hypr .. "/scheme/default.lua", hypr .. "/scheme/current.lua")
 
--- User variables
-maybe_create(hypr .. "/hypr-vars.lua", "return {}\n")
-local overrides = require("hypr-vars")
-if type(overrides) == "table" then
-    local vars = require("variables")
-    for k, v in pairs(overrides) do
-        vars[k] = v
-    end
-end
-
 -- Default monitor conf
 hl.monitor({
     output   = "",
@@ -75,7 +49,3 @@ require("hyprland.execs")
 require("hyprland.rules")
 require("hyprland.gestures")
 require("hyprland.keybinds")
-
--- User configs
-maybe_create(hypr .. "/hypr-user.lua")
-require("hypr-user")
