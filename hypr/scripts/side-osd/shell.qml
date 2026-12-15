@@ -9,11 +9,17 @@
 // brightnessctl, or ddcutil for a desktop monitor. with neither, its band
 // steps aside and the card shows the sound alone.
 //
+// while a window is fullscreen on a screen, that screen's strip is dead: an
+// empty mask takes it out of the input region and the hover handlers go with
+// it, so a game or a film never sees the pointer wake the card. hyprland's
+// own fullscreen event keeps the flag live; nothing polls.
+//
 // the palette (Scheme), the design tokens (Style) and the three providers
 // (Volume, Microphone, Brightness) live in their own files beside this one.
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 
@@ -42,6 +48,21 @@ ShellRoot {
             property bool shown: false
             readonly property var screen: perScreen.modelData
 
+            // hyprland's view of this screen. a fullscreen client on its
+            // active workspace means a game or a film owns the display, and
+            // hasFullscreen is kept live by hyprland's fullscreen event
+            readonly property var hyprMonitor: Hyprland.monitorFor(perScreen.screen)
+            readonly property bool fullscreenUp: !!hyprMonitor
+                && !!hyprMonitor.activeWorkspace
+                && hyprMonitor.activeWorkspace.hasFullscreen
+
+            // a fullscreen client switching on while the card is out: put it
+            // away at once, the same as if the pointer had left the strip
+            onFullscreenUpChanged: {
+                if (perScreen.fullscreenUp)
+                    perScreen.shown = false;
+            }
+
             onShownChanged: {
                 if (perScreen.shown)
                     Brightness.read();
@@ -69,11 +90,22 @@ ShellRoot {
                 margins.top: Math.round((stripWin.screen ? stripWin.screen.height : 1080) / 2 - stripWin.implicitHeight / 2)
                 margins.right: 0
 
+                // fullscreen here: a mask with no area pulls the whole strip
+                // out of the surface's input region, so hyprland hands the
+                // pointer to the game instead of waking the bands
+                mask: perScreen.fullscreenUp ? stripDead : null
+
+                Region {
+                    id: stripDead
+                }
+
                 Item {
                     anchors.fill: parent
 
                     HoverHandler {
                         id: stripHover
+
+                        enabled: !perScreen.fullscreenUp
 
                         onHoveredChanged: {
                             if (hovered)
@@ -85,6 +117,7 @@ ShellRoot {
 
                     MouseArea {
                         anchors.fill: parent
+                        enabled: !perScreen.fullscreenUp
                         // the wheel over the strip is the volume, the band
                         // the band lucid puts in the same place
                         onWheel: (wheel) => {
@@ -113,7 +146,7 @@ ShellRoot {
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.namespace: "lucid-side-osd"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-                mask: perScreen.shown ? null : cardPass
+                mask: perScreen.shown && !perScreen.fullscreenUp ? null : cardPass
                 anchors {
                     top: true
                     right: true
@@ -130,6 +163,8 @@ ShellRoot {
 
                     HoverHandler {
                         id: cardHover
+
+                        enabled: !perScreen.fullscreenUp
 
                         onHoveredChanged: {
                             if (hovered)
@@ -162,16 +197,6 @@ ShellRoot {
                             spacing: Style.dp(18)
 
                             Band {
-                                value: Volume.percent / 100
-                                glyph: Volume.muted ? "volume_off" : "volume_up"
-                                dim: Volume.muted
-
-                                onMoved: (v) => Volume.setPercent(Math.round(v * 100))
-                                onBumped: (delta) => Volume.adjust(delta)
-                                onTapped: Volume.toggleMute()
-                            }
-
-                            Band {
                                 visible: Microphone.present
                                 value: Microphone.percent / 100
                                 glyph: Microphone.muted ? "mic_off" : "mic"
@@ -190,6 +215,16 @@ ShellRoot {
                                 onMoved: (v) => Brightness.setPercent(Math.round(v * 100))
                                 onBumped: (delta) => Brightness.setPercent(Brightness.percent + delta)
                                 onReleased: Brightness.read()
+                            }
+
+                            Band {
+                                value: Volume.percent / 100
+                                glyph: Volume.muted ? "volume_off" : "volume_up"
+                                dim: Volume.muted
+
+                                onMoved: (v) => Volume.setPercent(Math.round(v * 100))
+                                onBumped: (delta) => Volume.adjust(delta)
+                                onTapped: Volume.toggleMute()
                             }
                         }
                     }

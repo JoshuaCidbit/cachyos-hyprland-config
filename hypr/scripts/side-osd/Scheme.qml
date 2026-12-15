@@ -3,27 +3,25 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Los dos colores que pywal deja para el OSD, sin roles raros entremedias:
-//   special.background -> rail y tinta del knob
-//   colors.color4      -> acento (fill de las tres barras)
-// Prioridad ~/.cache/wal/colors.json (pywal puro); el scheme.json de Lucid
-// solo se usa de respaldo y se lee con el mismo mapeo (background / term4).
 Singleton {
     id: scheme
 
-    readonly property string walPath: Quickshell.env("HOME") + "/.cache/wal/colors.json"
+    // Misma fuente exacta que usa Lucid en ~/.config/quickshell/Theme.qml
+    readonly property string matugenPath: Quickshell.env("HOME") + "/.cache/quickshell/matugen.json"
     readonly property string schemePath: Quickshell.env("HOME") + "/.local/state/lucid/scheme.json"
 
+    property string rawPrimary: ""
     property string rawBackground: ""
-    property string rawAccent: ""
-    property string rawForeground: ""
+    property string rawSurface: ""
+    property string rawOnSurface: ""
+    property string rawInverseSurface: ""
 
-    readonly property bool loaded: rawBackground !== "" && rawAccent !== ""
+    readonly property bool loaded: rawPrimary !== ""
 
-    readonly property color accent: asColor(rawAccent, "#d87f8c")
-    readonly property color railColor: alpha(asColor(rawBackground, "#0b1a0b"), 0.92)
-    readonly property color ink: asColor(rawForeground, "#c3c5c8")
-    readonly property color knobColor: asColor(rawForeground, "#c3c5c8")
+    readonly property color accent: asColor(rawPrimary, "#23aae7")
+    readonly property color railColor: alpha(asColor(rawSurface || rawBackground, "#0b1a0b"), 0.92)
+    readonly property color ink: asColor(rawOnSurface, "#c3c5c8")
+    readonly property color knobColor: asColor(rawInverseSurface || rawOnSurface, "#c3c5c8")
     readonly property color knobInk: asColor(rawBackground, "#0b1a0b")
 
     function asColor(value: string, fallback: string): color {
@@ -36,19 +34,40 @@ Singleton {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
 
-    function applyFromWal(text: string): bool {
+    // Soporta tanto el formato plano { "primary": "#..." } como el anidado { "colors": { "primary": { "dark": "#..." } } }
+    function extractTone(obj: var, key: string, mode: string): string {
+        if (!obj)
+            return "";
+        const val = obj[key];
+        if (!val)
+            return "";
+        if (typeof val === "string")
+            return val;
+        if (typeof val === "object")
+            return val[mode] || val.default || val.dark || "";
+        return "";
+    }
+
+    function applyFromMatugen(text: string): bool {
         if (!text)
             return false;
         try {
             const parsed = JSON.parse(text);
-            const c = parsed.colors;
-            const s = parsed.special;
-            if (!c || !s || !s.background || !c.color4)
+            const rootObj = parsed.colors || parsed.colours || parsed;
+            const primary = extractTone(rootObj, "primary", "dark");
+            if (!primary)
                 return false;
 
-            scheme.rawBackground = s.background;
-            scheme.rawAccent = c.color4;
-            scheme.rawForeground = s.foreground || "";
+            scheme.rawPrimary = primary;
+            scheme.rawBackground = extractTone(rootObj, "background", "dark");
+            scheme.rawSurface = extractTone(rootObj, "surface_container", "dark")
+                || extractTone(rootObj, "surfaceContainer", "dark")
+                || scheme.rawBackground;
+            scheme.rawOnSurface = extractTone(rootObj, "on_surface", "dark")
+                || extractTone(rootObj, "onSurface", "dark");
+            scheme.rawInverseSurface = extractTone(rootObj, "inverse_surface", "dark")
+                || extractTone(rootObj, "inverseSurface", "dark")
+                || scheme.rawOnSurface;
             return true;
         } catch (e) {
             return false;
@@ -61,12 +80,14 @@ Singleton {
         try {
             const parsed = JSON.parse(text);
             const c = parsed.colours || parsed.colors;
-            if (!c || !c.background || !c.term4)
+            if (!c || !c.primary)
                 return false;
 
-            scheme.rawBackground = c.background;
-            scheme.rawAccent = c.term4;
-            scheme.rawForeground = c.onSurface || "";
+            scheme.rawPrimary = c.primary;
+            scheme.rawBackground = c.background || "";
+            scheme.rawSurface = c.surfaceContainer || c.background || "";
+            scheme.rawOnSurface = c.onSurface || "";
+            scheme.rawInverseSurface = c.inverseSurface || c.onSurface || "";
             return true;
         } catch (e) {
             return false;
@@ -74,20 +95,20 @@ Singleton {
     }
 
     function syncAll() {
-        walView.reload();
-        if (!applyFromWal(walView.text())) {
+        matugenView.reload();
+        if (!applyFromMatugen(matugenView.text())) {
             schemeView.reload();
             applyFromScheme(schemeView.text());
         }
     }
 
     FileView {
-        id: walView
-        path: scheme.walPath
+        id: matugenView
+        path: scheme.matugenPath
         watchChanges: true
         blockLoading: true
 
-        onLoaded: scheme.applyFromWal(text())
+        onLoaded: scheme.applyFromMatugen(text())
         onFileChanged: reload()
     }
 
@@ -104,7 +125,6 @@ Singleton {
         onFileChanged: reload()
     }
 
-    // Pywal reemplaza el archivo por inodo nuevo: el Timer reengancha el watch.
     Timer {
         interval: 1500
         repeat: true
