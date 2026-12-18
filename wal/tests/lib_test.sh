@@ -112,5 +112,31 @@ check "apply_video locked: --transition-type none"     "true"  "$([[ $args_v == 
 check "apply_video locked: sin fade"                   "false" "$([[ $args_v == *"fade"* ]] && echo true || echo false)"
 check "apply_video locked: sin --transition-duration"  "false" "$([[ $args_v == *"--transition-duration"* ]] && echo true || echo false)"
 
+echo "== T9: apply_wallpaper delega en set-wallpaper.sh de Lucid =="
+FAKE_LUCID="$WAL_TEST_ROOT/fake-lucid-set-wallpaper"
+LUCID_LOG="$WAL_TEST_ROOT/lucid-calls"
+cat > "$FAKE_LUCID" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$1" >> "${FAKE_LUCID_LOG:?}"
+EOF
+chmod +x "$FAKE_LUCID"
+export FAKE_LUCID_LOG="$LUCID_LOG"
+rm -f "$FAKE_LUCID_LOG"
+LUCID_SET_WALLPAPER="$FAKE_LUCID"
+LAST_MEDIA_FILE="$WAL_TEST_ROOT/last-media"
+WALLPAPER_LOCK="$WAL_TEST_ROOT/wallpaper.lock"
+HOME="$WAL_TEST_ROOT/home"
+mkdir -p "$HOME/.cache/wal"
+SKIP_WAL=false; DRY_RUN=false
+apply_wallpaper "$img"; rc=$?
+check "apply_wallpaper: delega en set-wallpaper.sh" "0" "$rc"
+check "apply_wallpaper: set-wallpaper.sh recibe la ruta" "$img" "$(cat "$FAKE_LUCID_LOG" 2>/dev/null || true)"
+check "apply_wallpaper: actualiza last-media" "$img" "$(cat "$LAST_MEDIA_FILE" 2>/dev/null || true)"
+rm -f "$FAKE_LUCID_LOG"
+DRY_RUN=true
+apply_wallpaper "$img" >/dev/null
+check "apply_wallpaper: --dry-run no invoca set-wallpaper.sh" "false" "$([[ -f "$FAKE_LUCID_LOG" ]] && echo true || echo false)"
+DRY_RUN=false
+
 echo "== RESULT: lib_test pass=${PASS} fail=${FAIL}"
 [[ $FAIL -eq 0 ]]

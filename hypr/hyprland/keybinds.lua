@@ -17,6 +17,7 @@ hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd("qs ipc call launcher toggle"), { rel
 
 -- Misc
 hl.bind(vars.kbSession, hl.dsp.exec_cmd("qs ipc call session toggle"))
+hl.bind(vars.kbSettings, hl.dsp.exec_cmd("qs ipc call settings toggle"))
 hl.bind(vars.kbShowSidebar, hl.dsp.exec_cmd("qs ipc call controlcentre toggle"))
 hl.bind(vars.kbClearNotifs, hl.dsp.exec_cmd("qs ipc call notifs clear"), { locked = true })
 hl.bind(vars.kbShowPanels, hl.dsp.exec_cmd("qs ipc call controlcentre toggle"))
@@ -93,7 +94,7 @@ hl.bind("CTRL + ALT + Tab", hl.dsp.group.next(), { repeating = true })
 hl.bind("CTRL + SHIFT + ALT + Tab", hl.dsp.group.prev(), { repeating = true })
 hl.bind(vars.kbToggleGroup, hl.dsp.group.toggle())
 hl.bind(vars.kbUngroup, hl.dsp.window.move({ out_of_group = true }))
-hl.bind("SUPER + SHIFT + Comma", hl.dsp.group.lock({ action = "toggle" }))
+hl.bind("SUPER + APOSTROPHE", hl.dsp.group.lock({ action = "toggle" }))
 
 -- Window actions
 hl.bind("SUPER + left", hl.dsp.focus({ direction = "left" }))

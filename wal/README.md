@@ -61,6 +61,9 @@ El prompt es limpio: `select wallpaper...`.
 - El daemon es un singletón (`flock` sobre `/tmp/hypr-wallpaper-auto.lock`),
   aplica un wallpaper aleatorio al vencer el plazo, salta el cambio si hay
   fullscreen/GameMode y sobrevive a un fallo puntual de `apply_wallpaper`.
+- Cada cambio pasa por `~/.config/hypr/scripts/wallpaper/set-wallpaper.sh`, así
+  que además de la imagen se actualizan `current_wallpaper`, `current_mode` y la
+  paleta de Lucid (respetando el tema activo y `autoColorMode`).
 - `~/.cache/wal/last-rotation-epoch` ancla el próximo cambio entre sesiones.
 - Cancelar el submenú de intervalos (Esc) no modifica la configuración; solo
   `No cambiar` la pone en `off`.
@@ -104,6 +107,7 @@ El prompt es limpio: `select wallpaper...`.
 | `WAL_CONF` | `~/.config/wal/wal.conf` | Archivo de configuración |
 | `FRAME_CACHE` | `~/.cache/wallpaper_frames` | Cache de frames |
 | `AWW_BIN` | `/usr/bin/awww` | Daemon awww |
+| `LUCID_SET_WALLPAPER` | `~/.config/hypr/scripts/wallpaper/set-wallpaper.sh` | Script de Lucid que aplica wallpaper y paleta |
 | `IMV_BIN` | `imv` | Visualizador |
 | `KITTY_CONF` | `~/.cache/wal/colors-kitty.conf` | Conf kitty |
 

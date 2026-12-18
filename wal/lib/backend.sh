@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# awww (static/frame bridge) and mpvpaper (video) backends.
+# Backends awww (imagen/frame), mpvpaper (vídeo heredado) y Lucid
+# set-wallpaper. Requiere que el llamador haya cargado config.sh (variables
+# globales) y locks.sh (locks compartidos).
 
 _BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=locks.sh
 source "${_BACKEND_DIR}/locks.sh"
+# shellcheck source=media.sh
 source "${_BACKEND_DIR}/media.sh"
 
-if ! declare -F apply_wal >/dev/null 2>&1; then
+if ! declare -F apply_wal_extras >/dev/null 2>&1; then
+    # shellcheck source=colors.sh
     source "${_BACKEND_DIR}/colors.sh"
 fi
 
@@ -14,6 +19,8 @@ AWWW_DAEMON_NAME="${AWWW_DAEMON_NAME:-awww-daemon}"
 MPVPAPER_BIN="${MPVPAPER_BIN:-mpvpaper}"
 LAST_MEDIA_FILE="${LAST_MEDIA_FILE:-${HOME}/.cache/wal/last-media}"
 MPVPAPER_LOG="${MPVPAPER_LOG:-${HOME}/.cache/wal/mpvpaper.log}"
+LUCID_SET_WALLPAPER="${LUCID_SET_WALLPAPER:-${HOME}/.config/hypr/scripts/wallpaper/set-wallpaper.sh}"
+WAL_WATCHER_BIN="${WAL_WATCHER_BIN:-${HOME}/.config/wal/bin/wal-colors-watcher.sh}"
 
 : "${TRANSITION:=wipe}"
 : "${TRANSITION_DUR:=1}"
@@ -39,6 +46,40 @@ ensure_awww_daemon() {
         sleep 0.1
         waited=$(( waited + 1 ))
     done
+    return 1
+}
+
+ensure_wal_watcher() {
+    [[ -x "$WAL_WATCHER_BIN" ]] || return 0
+    local ready="$WAL_WATCHER_READY"
+    mkdir -p "$(dirname "$WAL_WATCHER_LOCK")" "$(dirname "$ready")"
+
+    local waited=0
+
+    # Otra llamada puede estar arrancando el watcher: esperamos su marca de
+    # listo en vez de asumir que el lock ya implica inotifywait activo.
+    if ! flock -n "$WAL_WATCHER_LOCK" true 2>/dev/null; then
+        while (( waited < 30 )); do
+            [[ -f "$ready" ]] && return 0
+            sleep 0.05
+            waited=$(( waited + 1 ))
+        done
+        echo "ensure_wal_watcher: el watcher no quedó listo a tiempo" >&2
+        return 1
+    fi
+
+    rm -f "$ready"
+    setsid -f "$WAL_WATCHER_BIN" >/dev/null 2>&1 8>&- 9>&- || true
+
+    waited=0
+    while (( waited < 30 )); do
+        if [[ -f "$ready" ]] && ! flock -n "$WAL_WATCHER_LOCK" true 2>/dev/null; then
+            return 0
+        fi
+        sleep 0.05
+        waited=$(( waited + 1 ))
+    done
+    echo "ensure_wal_watcher: el watcher no quedó listo a tiempo" >&2
     return 1
 }
 
@@ -143,30 +184,35 @@ apply_wallpaper() {
     type="$(get_type "$path")"
     [[ -n "$type" && "$type" != "unknown" ]] || return 1
 
+    if [[ "${DRY_RUN:-false}" == "true" ]]; then
+        echo "[dry-run] set-wallpaper: $path"
+        return 0
+    fi
+    [[ -x "$LUCID_SET_WALLPAPER" ]] || return 1
+
     exec 8>"$WALLPAPER_LOCK"
     flock -w 30 8 || { exec 8>&-; return 1; }
 
     local rc=0
-    case "$type" in
-        image) apply_image "$path" || rc=1 ;;
-        gif|video) apply_video "$path" || rc=1 ;;
-    esac
-
-    if (( rc == 0 )) && [[ "${DRY_RUN:-false}" != "true" ]]; then
-        mkdir -p "$(dirname "$LAST_MEDIA_FILE")"
-        printf '%s\n' "$path" > "${LAST_MEDIA_FILE}.$$"
-        mv -f "${LAST_MEDIA_FILE}.$$" "$LAST_MEDIA_FILE"
+    if [[ "${SKIP_WAL:-false}" == "true" ]]; then
+        case "$type" in
+            image) apply_image "$path" || rc=1 ;;
+            gif|video) apply_video "$path" || rc=1 ;;
+        esac
+    else
+        # Lucid gestiona el vídeo con LiveWall; detener mpvpaper heredado
+        stop_video_backend
+        # El watcher debe estar escuchando antes de que wal escriba sequences
+        ensure_wal_watcher || echo "warning: wal-colors-watcher no arrancó a tiempo" >&2
+        # set-wallpaper.sh actualiza wallpaper, estado y paleta
+        "$LUCID_SET_WALLPAPER" "$path" || rc=1
     fi
 
     if (( rc == 0 )); then
-        if [[ "$type" == "image" ]]; then
-            apply_wal "$path" || true
-        else
-            local wal_target
-            wal_target="$(get_or_create_frame "$path" 2>/dev/null || true)"
-            [[ -n "$wal_target" && -f "$wal_target" ]] || wal_target="$path"
-            apply_wal "$wal_target" || true
-        fi
+        mkdir -p "$(dirname "$LAST_MEDIA_FILE")"
+        printf '%s\n' "$path" > "${LAST_MEDIA_FILE}.$$"
+        mv -f "${LAST_MEDIA_FILE}.$$" "$LAST_MEDIA_FILE"
+        apply_wal_extras || true
     fi
 
     exec 8>&-
@@ -175,11 +221,12 @@ apply_wallpaper() {
 
 restore_last_media() {
     local path="" last="" base="" stem="" candidate=""
-    local wal_history="${WAL_HISTORY:-${HOME}/.cache/wal/wal}"
-    local wall_dir="${WALL_DIR:-${HOME}/Pictures/wallpapers/1440p}"
+    local wal_history="${WAL_HISTORY:-$HOME/.cache/wal/wal}"
+    local wall_dir="${WALL_DIR:-$HOME/Pictures/wallpapers/1440p}"
+    local last_media="${LAST_MEDIA_FILE:-$HOME/.cache/wal/last-media}"
 
-    if [[ -f "$LAST_MEDIA_FILE" ]]; then
-        IFS= read -r path < "$LAST_MEDIA_FILE" || true
+    if [[ -f "$last_media" ]]; then
+        IFS= read -r path < "$last_media" || true
     fi
 
     if [[ -z "$path" || ! -f "$path" ]]; then
@@ -196,16 +243,7 @@ restore_last_media() {
     fi
 
     [[ -n "$path" && -f "$path" ]] || return 0
-
-    case "$(get_type "$path")" in
-        image)
-            ensure_awww_daemon || true
-            "$AWW_BIN" img "$path" --transition-type none 2>/dev/null || true
-            ;;
-        gif|video)
-            pgrep -x mpvpaper >/dev/null 2>&1 || apply_video "$path"
-            ;;
-    esac
+    apply_wallpaper "$path" || true
 }
 
 apply_last_wallpaper() {

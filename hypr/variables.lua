@@ -86,13 +86,13 @@ return {
     kbWindowGroupCycleNext     = "ALT + TAB",
     kbWindowGroupCyclePrev     = "SHIFT + ALT + TAB",
     kbUngroup                  = "SUPER + U",
-    kbToggleGroup              = "SUPER + Comma",
+    kbToggleGroup              = "SUPER + SHIFT + Comma",
 
     -- Window Action
     kbMoveWindow               = "SUPER + mouse:272",
     kbResizeWindow             = "SUPER + mouse:273",
     kbWindowPip                = "SUPER + ALT + backslash",
-    kbPinWindow                = "SUPER + P",
+    kbPinWindow                = "SUPER + SHIFT + P",
     kbWindowFullscreen         = "SUPER + F",
     kbWindowBorderedFullscreen = "SUPER + ALT + F",
     kbToggleWindowFloating     = "SUPER + ALT + space",
@@ -115,7 +115,8 @@ return {
     kbYoutube                  = "SUPER + Y",
 
     -- Misc
-    kbSession                  = "CTRL + ALT + Delete",
+    kbSession                  = "SUPER + P",
+    kbSettings                 = "SUPER + Comma",
     kbShowSidebar              = "SUPER + N",
     kbClearNotifs              = "CTRL + ALT + C",
     kbShowPanels               = "SUPER + K",

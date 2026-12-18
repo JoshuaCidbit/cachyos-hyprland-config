@@ -6,6 +6,8 @@ GAMEMODE_LOCK="${GAMEMODE_LOCK:-/tmp/hypr-gamemode.lock}"
 FULLSCREEN_LOCK="${FULLSCREEN_LOCK:-/tmp/hypr-fullscreen.lock}"
 WALLPAPER_LOCK="${WALLPAPER_LOCK:-/tmp/hypr-wallpaper.lock}"
 LUCID_GAMEMODE_MARKER="${LUCID_GAMEMODE_MARKER:-${XDG_RUNTIME_DIR:-/tmp}/lucid-gamemode}"
+WAL_WATCHER_LOCK="${WAL_WATCHER_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/wal-colors-watcher.lock}"
+WAL_WATCHER_READY="${WAL_WATCHER_READY:-${WAL_WATCHER_LOCK}.ready}"
 
 gamemode_active() {
     [[ -f "$LUCID_GAMEMODE_MARKER" || -f "$GAMEMODE_LOCK" ]]

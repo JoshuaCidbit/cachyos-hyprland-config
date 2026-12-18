@@ -53,6 +53,27 @@ if status is-interactive
     if set -q KITTY_LISTEN_ON
         kitty @ --to $KITTY_LISTEN_ON set-colors --all ~/.cache/wal/colors-kitty.conf 2>/dev/null
     end
+    # pywal: emitir secuencias OSC cuando cambie la paleta (una vez por shell).
+    # Solo pywal repinta la terminal: si el tema activo es matugen (u otro),
+    # sequences queda con colores viejos de pywal y no debe emitirse.
+    function __wal_apply_sequences --on-event fish_prompt
+        set -l theme (cat "$HOME/.cache/current_theme" 2>/dev/null)
+        if test "$theme" != pywal
+            return
+        end
+        set -l seq_file "$HOME/.cache/wal/sequences"
+        test -r "$seq_file"; or return
+        set -l hash_line (command sha256sum < "$seq_file" 2>/dev/null)
+        set -l current_hash (string split ' ' -- "$hash_line")[1]
+        test -n "$current_hash"; or return
+        if not set -q __wal_sequences_hash
+            set -g __wal_sequences_hash ""
+        end
+        if test "$__wal_sequences_hash" != "$current_hash"
+            cat "$seq_file"
+            set -g __wal_sequences_hash "$current_hash"
+        end
+    end
     # For jumping between prompts in foot terminal
     function mark_prompt_start --on-event fish_prompt
         echo -en "\e]133;A\e\\"

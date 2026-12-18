@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC1091,SC2034
 #   load_wal_colors     # expone color0..color15 al entorno actual
 
 _COLORS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -76,10 +77,6 @@ _apply_terminals() {
     if [[ -f "$fuzzel_src" ]]; then
         install -Dm644 "$fuzzel_src" "${HOME}/.config/fuzzel/colors-pywal.ini"
     fi
-}
-
-_apply_fastfetch() {
-    ~/.config/fastfetch/gen_fastfetch.sh && fastfetch || true
 }
 
 _apply_kitty() {
@@ -177,10 +174,25 @@ apply_wal() {
 
     _apply_terminals
     _apply_hyprland
-    _apply_fastfetch
     _apply_kitty
     _apply_btop
     _apply_cava
     _apply_sddm "$target"
     _apply_lucid
+}
+
+# Extras propios de wal que Lucid no repinta. Se llaman después de que
+# set-wallpaper.sh haya derivado la paleta, solo si el tema activo es pywal.
+# La terminal viva, fastfetch y pywalfox los actualiza wal-colors-watcher.sh
+# en cuanto wal escribe sequences; aquí solo queda lo que no cubre el watcher.
+apply_wal_extras() {
+    local theme
+    $SKIP_WAL && return 0
+    theme=$(cat "${HOME}/.cache/current_theme" 2>/dev/null || true)
+    [[ "$theme" == "pywal" ]] || return 0
+    _apply_terminals
+    _apply_hyprland
+    _apply_kitty
+    _apply_btop
+    _apply_cava
 }
