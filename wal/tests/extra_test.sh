@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# extra_test.sh — pruebas extra del sistema wal: gen_fastfetch (256), watcher
-# (instancia única vía flock) y restore_last_media.
+# extra_test.sh — pruebas extra del sistema wal: gen_fastfetch (índices base
+# 0-15 repintables por OSC 4), watcher (instancia única vía flock) y
+# restore_last_media.
 # Se corre con la suite: bash wal/tests/run_tests.sh
 set -uo pipefail
 
@@ -43,31 +44,39 @@ color12='#f5c2e7'
 color14='#a6e3a1'
 EOF
 gen_config "$PYWAL_COLORS_SH"
-# color4 = #89b4fa -> vecino 256 (117 aprox.); solo comprobamos que el índice
-# del slot NO es el de fallback (4) y que hay secuencias 38;5;N
-c4=$(sed -n 's/.*"constants": \[.*\\u001b\[38;5;\([0-9]\{2,3\}\)m.*/\1/p' "$FASTFETCH_CONFIG" | head -n1)
-check "índice 256 para color4 no-es-fallback" "false" "$([[ "$c4" == "4" ]] && echo true || echo false)"
-check "secuencia 38;5;N presente" "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'38;5;'* ]] && echo true || echo false)"
-check "sin truecolor en el config" "false" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'38;2;'* ]] && echo true || echo false)"
+# El gen no debe parsear hex: usa el índice del slot mismo (0-15), que es lo
+# único que OSC 4 repinta en caliente. Verificamos el contenido exacto:
+check "constants color4 -> índice 4" "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'\u001b[38;5;4m'* ]] && echo true || echo false)"
+check "constants color2 -> índice 2" "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'\u001b[38;5;2m'* ]] && echo true || echo false)"
+check "constants color6 -> índice 6" "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'\u001b[38;5;6m'* ]] && echo true || echo false)"
+check "logo color12 -> índice 12"    "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'38;5;12m'* ]] && echo true || echo false)"
+check "logo color14 -> índice 14"    "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'38;5;14m'* ]] && echo true || echo false)"
+check "sin truecolor en el config"   "false" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *'38;2;'* ]] && echo true || echo false)"
 
-echo "== F2: fallback a índice del slot si colors.sh falta =="
+echo "== F2: índices fuera de 0-15 ausentes (aunque colors.sh sugeriría otros) =="
 rm -f "$PYWAL_COLORS_SH"
 gen_config "$PYWAL_COLORS_SH"
-# slot 4 -> \e[38;5;4m
-check "fallback índice 4"     "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *${IDX_PAT_4}* ]] && echo true || echo false)"
+bad=$(grep -oE '38;5;([0-9]+)' "$FASTFETCH_CONFIG" | sed 's/38;5;//' | sort -un | awk '$1>15' | head -1)
+check "sin índices > 15" "" "$bad"
+idxs=$(grep -oE '38;5;([0-9]+)' "$FASTFETCH_CONFIG" | sed 's/38;5;//' | sort -un | tr '\n' ',')
+check "solo índices de slots 0-15" "2,3,4,6,12,14," "$idxs"
 
-echo "== F3: fallback con colors.sh corrupto (hex inválido) =="
+echo "== F3: fallback con colors.sh corrupto (hex inválido): el índice del slot no cambia =="
 echo 'color4="zzz"' > "$PYWAL_COLORS_SH"
 gen_config "$PYWAL_COLORS_SH"
 check "corrupto -> índice 4"  "true" "$([[ $(tr -d '\n' < "$FASTFETCH_CONFIG") == *${IDX_PAT_4}* ]] && echo true || echo false)"
+bad=$(grep -oE '38;5;([0-9]+)' "$FASTFETCH_CONFIG" | sed 's/38;5;//' | sort -un | awk '$1>15' | head -1)
+check "corrupto: sin índices > 15" "" "$bad"
 
 echo "== F4: escritura atómica (config reemplazado, sin temporales) =="
 cat > "$PYWAL_COLORS_SH" <<'EOF'
 color4='#89b4fa'
 EOF
-before=$(md5sum "$FASTFETCH_CONFIG" | cut -d' ' -f1)
+# El contenido es estable entre corridas; verificamos el reemplazo con el
+# inode (mv rompe el enlace: el inode cambia aunque el contenido sea igual).
+before_inode=$(stat -c '%i' "$FASTFETCH_CONFIG")
 gen_config "$PYWAL_COLORS_SH"
-check "config reescrito"       "true" "$([[ $(md5sum "$FASTFETCH_CONFIG" | cut -d' ' -f1) != "$before" ]] && echo true || echo false)"
+check "config reescrito (inode nuevo)" "true" "$([[ $(stat -c '%i' "$FASTFETCH_CONFIG") != "$before_inode" ]] && echo true || echo false)"
 check "sin temporales restantes" "0" "$(find "$TEST_HOME/.config/fastfetch" -name 'config.jsonc.*' | wc -l)"
 
 echo "== F5: JSON válido =="
