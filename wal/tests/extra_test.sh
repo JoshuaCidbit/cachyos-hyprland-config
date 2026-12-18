@@ -120,7 +120,14 @@ done
 check "watcher escribe READY" "true" "$ready_ok"
 
 # matar el watcher de prueba (solo el del LOCK_T)
-pkill -f "WAL_WATCHER_LOCK=$LOCK_T" 2>/dev/null || true
+# Matar los watchers de prueba por su env (el env no está en cmdline, así que
+# pkill -f con la variable no funciona; hay que recorrer /proc).
+for wpid in $(pgrep -f 'wal-colors-watcher.sh' 2>/dev/null); do
+    [[ -r "/proc/$wpid/environ" ]] || continue
+    if tr '\0' '\n' < "/proc/$wpid/environ" 2>/dev/null | grep -q "WAL_WATCHER_LOCK=$LOCK_T"; then
+        kill "$wpid" 2>/dev/null || true
+    fi
+done
 sleep 0.3
 rm -f "$READY_T"
 
