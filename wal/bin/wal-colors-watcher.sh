@@ -37,7 +37,7 @@ broadcast_sequences() {
             END {
                 for (pid in comm) {
                     parent = comm[ppid[pid]]
-                    if (comm[pid] == "fish" && parent == "foot" && tty[pid] ~ /^pts\//)
+                    if ((comm[pid] == "fish" || comm[pid] == "btop") && parent == "foot" && tty[pid] ~ /^pts\//)
                         print tty[pid]
                 }
             }
