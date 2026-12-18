@@ -38,6 +38,21 @@ Dentro del picker:
 
 El prompt es limpio: `select wallpaper...`.
 
+### Recoloreado en vivo (pywal)
+
+- `wal/bin/wal-colors-watcher.sh` es un singletón por usuario (`flock` sobre
+  `WAL_WATCHER_LOCK`) que vigila `~/.cache/wal/sequences` con `inotifywait`.
+- Al cambiar `sequences`, emite las secuencias OSC 4 a las terminales `fish` y
+  `btop` abiertas bajo `foot` (índices base 0-15), regenera
+  `~/.config/fastfetch/config.jsonc` con índices base 0-15 y ejecuta
+  `pywalfox update`. Solo actúa cuando `~/.cache/current_theme` es `pywal`.
+- `wal/lib/backend.sh` arranca el watcher antes de aplicar el wallpaper
+  (`ensure_wal_watcher`) y espera la marca `WAL_WATCHER_READY`; falla con aviso
+  si no queda listo a tiempo.
+- `fastfetch/gen_fastfetch.sh` escribe la config de forma atómica (temporal +
+  `mv`) usando índices de slot 0-15, que es lo único que OSC 4 repinta en
+  caliente.
+
 ### Flags
 
 | Flag | Acción |
@@ -108,6 +123,13 @@ El prompt es limpio: `select wallpaper...`.
 | `FRAME_CACHE` | `~/.cache/wallpaper_frames` | Cache de frames |
 | `AWW_BIN` | `/usr/bin/awww` | Daemon awww |
 | `LUCID_SET_WALLPAPER` | `~/.config/hypr/scripts/wallpaper/set-wallpaper.sh` | Script de Lucid que aplica wallpaper y paleta |
+| `WAL_COLORS` | `~/.cache/wal/colors.sh` | Paleta generada por pywal16 |
+| `WAL_DIR` | `~/.cache/wal` | Directorio de estado que vigila el watcher |
+| `WAL_WATCHER_LOCK` | `${XDG_RUNTIME_DIR:-/tmp}/wal-colors-watcher.lock` | Lock singleton del watcher |
+| `WAL_WATCHER_READY` | `${WAL_WATCHER_LOCK}.ready` | Marca de watcher listo (handshake) |
+| `WAL_WATCHER_BIN` | `~/.config/wal/bin/wal-colors-watcher.sh` | Binario del watcher de sequences |
+| `FASTFETCH_GEN` | `~/.config/fastfetch/gen_fastfetch.sh` | Generador de config de fastfetch |
+| `FASTFETCH_CONFIG` | `~/.config/fastfetch/config.jsonc` | Config de fastfetch generada |
 | `IMV_BIN` | `imv` | Visualizador |
 | `KITTY_CONF` | `~/.cache/wal/colors-kitty.conf` | Conf kitty |
 
@@ -135,6 +157,7 @@ bash tests/run_tests.sh
 - `tests/lib_test.sh` → tests unitarios de librerías.
 - `tests/picker_flow_test.sh` → integración del picker con fake rofi.
 - `tests/auto_rotate_test.sh` → daemon `--auto` (hot-reload, locks, no-UI, tolerancia a fallos).
+- `tests/extra_test.sh` → gen_fastfetch (índices base, atomicidad, JSON), watcher (flock/READY) y `restore_last_media`.
 - `tests/fixtures/rofi` → fake de rofi (inyecta selección vía archivo).
 - El runner crea una raíz temporal con `mktemp -d` (respeta `TMPDIR`), aísla
   `HOME` bajo ella y la borra con un `trap` en `EXIT`: la suite no toca la

@@ -73,16 +73,26 @@ run_update() {
 # paleta actual a las terminales abiertas.
 run_update
 
-inotifywait -m -e close_write -e moved_to --format '%f' "$WAL_DIR" 2>/dev/null |
+INOTIFY_PID=""
+cleanup() {
+    rm -f "$READY_FILE"
+    if [[ -n "$INOTIFY_PID" ]]; then
+        kill "$INOTIFY_PID" 2>/dev/null || true
+        wait "$INOTIFY_PID" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT HUP
+
+inotifywait -m -e close_write -e moved_to --format '%f' "$WAL_DIR" 2>/dev/null > >(
     while IFS= read -r changed; do
         [[ "$changed" == "sequences" ]] || continue
         run_update
-    done &
-WATCHER_PID=$!
+    done
+) &
+INOTIFY_PID=$!
 
 # Handshake: solo tras el primer barrido (run_update inicial + watch activo)
 # marcamos el watcher como disponible para ensure_wal_watcher.
 touch "$READY_FILE"
-
-trap 'rm -f "$READY_FILE"; kill "$WATCHER_PID" 2>/dev/null || true' EXIT
-wait "$WATCHER_PID"
+wait "$INOTIFY_PID"

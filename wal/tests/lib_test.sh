@@ -14,7 +14,7 @@ mkdir -p "$WAL_TEST_ROOT"
 
 export FAVORITES_FILE=$WAL_TEST_ROOT/favorites
 export WALL_DIR=$WAL_TEST_ROOT/wall
-SIMPLE_MODE=false
+export SIMPLE_MODE=false
 
 touch "${FAVORITES_FILE}"
 
@@ -85,10 +85,10 @@ rm -f "$FAKE_AWW_ARGS"
 # Evitar efectos reales (daemon/pkill de mpvpaper) y usar el binario falso
 stop_video_backend() { :; }
 ensure_awww_daemon() { return 0; }
-AWW_BIN="$FAKE_AWW"
-TRANSITION="wipe"; TRANSITION_DUR=1; TRANSITION_ANGLE=45
-TRANSITION_STEP=90; TRANSITION_FPS=60
-DRY_RUN=false
+export AWW_BIN="$FAKE_AWW"
+export TRANSITION="wipe" TRANSITION_DUR=1 TRANSITION_ANGLE=45
+export TRANSITION_STEP=90 TRANSITION_FPS=60
+export DRY_RUN=false
 img="$WAL_TEST_ROOT/fake-wallpaper.jpg"; : > "$img"
 apply_image "$img"
 args="$(tr '\n' ' ' < "$FAKE_AWW_ARGS" 2>/dev/null || true)"
@@ -122,21 +122,22 @@ EOF
 chmod +x "$FAKE_LUCID"
 export FAKE_LUCID_LOG="$LUCID_LOG"
 rm -f "$FAKE_LUCID_LOG"
-LUCID_SET_WALLPAPER="$FAKE_LUCID"
-LAST_MEDIA_FILE="$WAL_TEST_ROOT/last-media"
-WALLPAPER_LOCK="$WAL_TEST_ROOT/wallpaper.lock"
-HOME="$WAL_TEST_ROOT/home"
+export LUCID_SET_WALLPAPER="$FAKE_LUCID"
+export LAST_MEDIA_FILE="$WAL_TEST_ROOT/last-media"
+export WALLPAPER_LOCK="$WAL_TEST_ROOT/wallpaper.lock"
+export HOME="$WAL_TEST_ROOT/home"
 mkdir -p "$HOME/.cache/wal"
-SKIP_WAL=false; DRY_RUN=false
+export SKIP_WAL=false
+export DRY_RUN=false
 apply_wallpaper "$img"; rc=$?
 check "apply_wallpaper: delega en set-wallpaper.sh" "0" "$rc"
 check "apply_wallpaper: set-wallpaper.sh recibe la ruta" "$img" "$(cat "$FAKE_LUCID_LOG" 2>/dev/null || true)"
 check "apply_wallpaper: actualiza last-media" "$img" "$(cat "$LAST_MEDIA_FILE" 2>/dev/null || true)"
 rm -f "$FAKE_LUCID_LOG"
-DRY_RUN=true
+export DRY_RUN=true
 apply_wallpaper "$img" >/dev/null
 check "apply_wallpaper: --dry-run no invoca set-wallpaper.sh" "false" "$([[ -f "$FAKE_LUCID_LOG" ]] && echo true || echo false)"
-DRY_RUN=false
+export DRY_RUN=false
 
 echo "== RESULT: lib_test pass=${PASS} fail=${FAIL}"
 [[ $FAIL -eq 0 ]]

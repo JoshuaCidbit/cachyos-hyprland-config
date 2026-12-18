@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC1091,SC2034
 #   load_wal_colors     # expone color0..color15 al entorno actual
 
 _COLORS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=locks.sh
 source "${_COLORS_DIR}/locks.sh"
 
-SDDM_CACHE_BG="${HOME}/.cache/wal/sddm_background.jpg"
-SDDM_CACHE_CONF="${HOME}/.cache/wal/sddm_theme.conf"
-SDDM_TPL="${HOME}/.config/wal/templates/sddm_theme.conf.tpl"
-SDDM_SYNC_BIN="/usr/local/bin/sddm-pixie-sync.sh"
-
+# Los colores de fallback se exponen al entorno del llamador (lib cargada con
+# source): el linter los ve "sin uso" en todo el archivo.
+# shellcheck disable=SC2034
 load_wal_colors() {
     if [[ -f "$WAL_COLORS" ]]; then
         set +u
+        # colors.sh de pywal define las suyas propias; el shellcheck no puede
+        # seguir un path dinámico (SC1090 es inevitable aquí).
         # shellcheck disable=SC1090
         source "$WAL_COLORS"
         set -u
     else
-        # Fallback: paleta Catppuccin Mocha (16 colores + especiales)
+        # Fallback: paleta Catppuccin Mocha (16 colores + especiales).
         color0="#11111b"
         color1="#89b4fa"
         color2="#cdd6f4"
@@ -39,7 +39,7 @@ load_wal_colors() {
     fi
 }
 
-# ── Paso 2: clasificación por luminancia (evita contrastes pobres) ──
+# Extras que no cubre el watcher de sequences.
 
 _apply_hyprland() {
     if ! python3 "$HOME/.config/wal/scripts/wal-to-hyprland.py"; then
@@ -49,22 +49,6 @@ _apply_hyprland() {
         return 0
     fi
     hyprctl reload || true
-}
-
-# Puente pywal → Lucid: convierte los 16 colores de wal en la paleta M3 que lee
-# Quickshell, marca el tema activo como "pywal" y deja que apply-theme.sh
-# repinte el shell y las apps que Lucid renderiza (gtk, kitty, qt6ct…).
-# Silencioso si Lucid no está instalado.
-_apply_lucid() {
-    local gen="${HOME}/.config/lucid/gen-pywal-palette.py"
-    local apply="${HOME}/.config/lucid/apply-theme.sh"
-    local mode
-    [[ -x "$gen" && -x "$apply" ]] || return 0
-    mode=$(cat "${HOME}/.cache/current_mode" 2>/dev/null || true)
-    [[ "$mode" == "light" ]] || mode="dark"
-    "$gen" "$mode" >/dev/null 2>&1 || return 0
-    printf 'pywal\n' > "${HOME}/.cache/current_theme"
-    "$apply" pywal "$mode" >/dev/null 2>&1 || true
 }
 
 _apply_terminals() {
@@ -98,87 +82,6 @@ _apply_cava() {
     [[ -f "$src" ]] || return 0
     cp "$src" "${HOME}/.config/cava/config"
     pkill -SIGUSR1 cava || true
-}
-
-# Devuelve los N colores más frecuentes (hex), ignorando casi-negros y casi-blancos
-_dominant_colors() {
-    local img="$1" n="${2:-3}"
-    magick "$img" -resize 200x200 -alpha off +dither -colors 12 \
-        -format %c histogram:info:- 2>/dev/null \
-    | sed -E 's/^ *([0-9]+): .*(#[0-9A-Fa-f]{6}).*/\1 \2/' \
-    | sort -rn \
-    | while read -r _ hex; do
-        local r=$((16#${hex:1:2})) g=$((16#${hex:3:2})) b=$((16#${hex:5:2}))
-        local lum=$(( (r*299 + g*587 + b*114) / 1000 ))
-        (( lum < 35 || lum > 220 )) && continue
-        echo "$hex"
-    done | head -n "$n"
-}
-
-_darken_hex() {
-    local hex="$1" pct="${2:-20}"
-    local r=$((16#${hex:1:2} * pct / 100))
-    local g=$((16#${hex:3:2} * pct / 100))
-    local b=$((16#${hex:5:2} * pct / 100))
-    printf '#%02X%02X%02X' "$r" "$g" "$b"
-}
-
-_apply_sddm() {
-    local img="$1"
-
-    [[ -f "$img" ]] || return 0
-    [[ -f "$SDDM_TPL" ]] || return 0
-
-    # 1. Copiar wallpaper a cache como background.jpg
-    if command -v magick &>/dev/null; then
-        magick "$img" -quality 90 "$SDDM_CACHE_BG" 2>/dev/null || cp -f "$img" "$SDDM_CACHE_BG"
-    elif command -v convert &>/dev/null; then
-        convert "$img" -quality 90 "$SDDM_CACHE_BG" 2>/dev/null || cp -f "$img" "$SDDM_CACHE_BG"
-    else
-        cp -f "$img" "$SDDM_CACHE_BG"
-    fi
-
-    # 2. Generar theme.conf desde la plantilla con colores de pywal16
-    local -a dom
-    mapfile -t dom < <(_dominant_colors "$img" 3)
-
-    local primary="${dom[0]:-$color4}"
-    local accent="${dom[1]:-$primary}"
-    local bg; bg="$(_darken_hex "$primary" 20)"
-
-    sed \
-        -e "s|%PRIMARY%|${primary}|" \
-        -e "s|%ACCENT%|${accent}|" \
-        -e "s|%BACKGROUND%|${bg}|" \
-        -e "s|%TEXT%|${foreground}|" \
-        "$SDDM_TPL" > "$SDDM_CACHE_CONF"
-
-    # 3. Sincronizar al theme real (root, sin password)
-    sudo -n "$SDDM_SYNC_BIN" 2>/dev/null || true
-}
-
-# ── Paso 3: aplicar la paleta a las plantillas ──
-
-apply_wal() {
-    local target="$1"
-    $SKIP_WAL && return 0
-    command -v "$WAL_BIN" &>/dev/null || return 0
-    [[ -f "$target" ]] || return 0
-
-    if $DRY_RUN; then
-        echo "[dry-run] pywal16: $WAL_BIN -i \"$target\" -q"
-        return 0
-    fi
-
-    "$WAL_BIN" -i "$target" -q || true
-
-    _apply_terminals
-    _apply_hyprland
-    _apply_kitty
-    _apply_btop
-    _apply_cava
-    _apply_sddm "$target"
-    _apply_lucid
 }
 
 # Extras propios de wal que Lucid no repinta. Se llaman después de que
