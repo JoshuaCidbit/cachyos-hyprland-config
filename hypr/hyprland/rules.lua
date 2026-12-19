@@ -121,9 +121,11 @@ hl.layer_rule({ match = { namespace = "wayfreeze" }, animation = "fade" })      
 hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 80%", blur = true }) -- Fuzzel
 
 -- Wallpaper backends: no slide in/out when the layer is recreated
--- (mpvpaper layer-out + awww layer-in was using the global "slide" animation)
+-- (mpvpaper layer-out + awww layer-in was using the global "slide" animation,
+--  and pausing/resuming Lucid's live player must cut without layersIn/Out)
 hl.layer_rule({ match = { namespace = "^mpvpaper$" },    no_anim = true })
 hl.layer_rule({ match = { namespace = "^awww-daemon$" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "^lucid-live$" },  no_anim = true })
 
 -- Shell (Lucid): el puntero del escritorio aparece con el clic, sin desvanecido
 hl.layer_rule({ match = { namespace = "lucid-pointer" }, no_anim = true })

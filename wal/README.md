@@ -60,10 +60,22 @@ El prompt es limpio: `select wallpaper...`.
 | `--preview` | Abre `imv` tras aplicar (solo imágenes estáticas) |
 | `--simple` | Picker de lista simple (sin iconos) |
 | `--no-wal` | Omite la ejecución de pywal16 |
-| `--kill` | Mata `mpvpaper` (bind de fullscreen / Win+Shift+W) |
+| `--kill` | Mata `mpvpaper` (uso legacy; el toggle `Win+Shift+W` usa `toggle_wallpaper.sh`) |
 | `--restore` | Restaura el último wallpaper animado |
 | `--dry-run` | Muestra qué haría sin aplicar nada |
 | `--auto` | Modo **daemon** de rotación automática (sin UI; lo lanza el `exec` de Hyprland) |
+
+### Toggle del wallpaper animado (`Win+Shift+W`)
+
+- `bin/toggle_wallpaper.sh` pausa o reanuda el vídeo de Lucid (`LiveWall.qml`).
+- El estado se guarda en `${XDG_RUNTIME_DIR:-/tmp}/lucid-live-<hash>.paused` con
+  `1` (pausado) o `0` (activo); el archivo nunca se borra, solo cambia su
+  contenido para que `FileView` detecte cada cambio.
+- Pausar detiene `LiveShell` en seco y deja visible el frame estático de `awww`;
+  reanudar solo ocurre si no hay ninguna ventana en fullscreen (`hyprctl
+  clients -j` + `jq`). No usa los locks heredados de `mpvpaper`.
+- Si no hay wallpaper animado activo (o `liveWallpapers` está desactivado), el
+  script deja el estado en `0` sin pausar nada.
 
 ### Rotación automática
 
@@ -158,6 +170,7 @@ bash tests/run_tests.sh
 - `tests/picker_flow_test.sh` → integración del picker con fake rofi.
 - `tests/auto_rotate_test.sh` → daemon `--auto` (hot-reload, locks, no-UI, tolerancia a fallos).
 - `tests/extra_test.sh` → gen_fastfetch (índices base, atomicidad, JSON), watcher (flock/READY) y `restore_last_media`.
+- `tests/toggle_wallpaper_test.sh` → pausa/reanudación, guard de fullscreen, estáticos y ajuste `liveWallpapers` con `hyprctl` falso.
 - `tests/fixtures/rofi` → fake de rofi (inyecta selección vía archivo).
 - El runner crea una raíz temporal con `mktemp -d` (respeta `TMPDIR`), aísla
   `HOME` bajo ella y la borra con un `trap` en `EXIT`: la suite no toca la
