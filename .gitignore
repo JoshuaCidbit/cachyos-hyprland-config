@@ -15,6 +15,18 @@
 
 # ── terminal temporal de pywal (foot) ──
 /foot/colors-pywal.ini
+/fuzzel/colors-pywal.ini
+
+# ── paleta de GTK y qt6ct (la escribe matugen; el resto de los archivos va) ──
+/gtk-3.0/colors.css
+/gtk-4.0/colors.css
+/gtk-3.0/*.backup-*
+/gtk-4.0/*.backup-*
+/qt6ct/colors/
+
+# ── nvim: lockfile de lazy.nvim y bytecode ──
+/nvim/.luarc.json
+/nvim/lazy-lock.json
 
 # ── kitty generado por Lucid / matugen ──
 # lucid-glass.conf lo escribe el slider Glass de Lucid;
