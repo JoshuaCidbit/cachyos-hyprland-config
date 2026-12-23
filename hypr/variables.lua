@@ -6,7 +6,7 @@ return {
     ------------------
 
     -- Apps
-    terminal                   = "kitty",
+    terminal                   = "foot",
     browser                    = "firefox",
     privateBrowser             = "firefox --private-window",
     editor                     = "codium",
