@@ -15,7 +15,7 @@ AUTO_TICK_SECS="${AUTO_TICK_SECS:-30}"
 
 
 # Si se usa standalone, asegurar que locks.sh esté disponible
-if ! declare -F wallpaper_locked >/dev/null 2>&1; then
+if ! declare -F gamemode_active >/dev/null 2>&1; then
     source "$(dirname "${BASH_SOURCE[0]}")/locks.sh"
 fi
 
@@ -168,8 +168,11 @@ run_auto_rotation() {
             continue
         fi
 
-        # Con lock, reintentar en el próximo tick sin desplazar la fecha prevista
-        if wallpaper_locked; then
+        # GameMode sí pospone la rotación hasta desactivarse, para no meter
+        # ffmpeg/colores a mitad de una sesión de juego. Fullscreen no bloquea:
+        # el vídeo ya queda pausado por LiveWall y el cambio solo actualiza el
+        # frame estático y la paleta.
+        if gamemode_active; then
             sleep "$tick"
             continue
         fi

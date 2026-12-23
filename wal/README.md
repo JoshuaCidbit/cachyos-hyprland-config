@@ -73,7 +73,9 @@ El prompt es limpio: `select wallpaper...`.
   contenido para que `FileView` detecte cada cambio.
 - Pausar detiene `LiveShell` en seco y deja visible el frame estático de `awww`;
   reanudar solo ocurre si no hay ninguna ventana en fullscreen (`hyprctl
-  clients -j` + `jq`). No usa los locks heredados de `mpvpaper`.
+  clients -j` + `jq`). No usa los locks heredados de `mpvpaper`. La pausa por
+  fullscreen es global: cualquier ventana en fullscreen, en cualquier
+  workspace o monitor, mantiene el vídeo quieto.
 - Si no hay wallpaper animado activo (o `liveWallpapers` está desactivado), el
   script deja el estado en `0` sin pausar nada.
 
@@ -86,8 +88,12 @@ El prompt es limpio: `select wallpaper...`.
   con `t` **aplica en caliente**, sin reiniciar nada. Con el intervalo en `off`
   el daemon sigue vivo esperando a que se active; nunca abre rofi.
 - El daemon es un singletón (`flock` sobre `/tmp/hypr-wallpaper-auto.lock`),
-  aplica un wallpaper aleatorio al vencer el plazo, salta el cambio si hay
-  fullscreen/GameMode y sobrevive a un fallo puntual de `apply_wallpaper`.
+  aplica un wallpaper aleatorio al vencer el plazo y sobrevive a un fallo
+  puntual de `apply_wallpaper`. Con fullscreen **sí rota**: el vídeo queda
+  pausado (la pausa por fullscreen es global, en cualquier workspace/monitor)
+  y el cambio solo actualiza el frame estático y la paleta. Con GameMode activo
+  pospone el cambio hasta desactivarlo, para no ejecutar `ffmpeg`/colores a
+  mitad de una sesión de juego.
 - Cada cambio pasa por `~/.config/hypr/scripts/wallpaper/set-wallpaper.sh`, así
   que además de la imagen se actualizan `current_wallpaper`, `current_mode` y la
   paleta de Lucid (respetando el tema activo y `autoColorMode`).

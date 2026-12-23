@@ -20,6 +20,7 @@ export WALL_DIR="$TEST_DIR/wall"
 export LAST_MEDIA_FILE="$TEST_DIR/cache/last-media"
 export FAVORITES_FILE="$TEST_DIR/cache/favorites"
 export GAMEMODE_LOCK="$TEST_DIR/cache/gamemode.lock"
+export LUCID_GAMEMODE_MARKER="$TEST_DIR/cache/lucid-gamemode"
 export FULLSCREEN_LOCK="$TEST_DIR/cache/fullscreen.lock"
 export ROFI_CALL_COUNT="$TEST_DIR/cache/rofi-count"
 export ROFI_ARGS_LOG="$TEST_DIR/cache/rofi-args.txt"
@@ -111,8 +112,9 @@ check "A5 epoch reescrito tras aplicar" "yes" "$([[ "$(cat "$LAST_ROTATION_EPOCH
 kill "$DAEMON_PID" 2>/dev/null || true
 wait "$DAEMON_PID" 2>/dev/null || true
 
-echo "== A6: wallpaper_locked impide aplicar =="
-rm -f "$LAST_ROTATION_EPOCH_FILE" "$FULLSCREEN_LOCK"
+echo "== A6: fullscreen no impide aplicar (el vídeo se pausa aparte) =="
+export AUTO_DAEMON_LOCK="$TEST_DIR/cache/daemon-a6.lock"
+rm -f "$LAST_ROTATION_EPOCH_FILE" "$FULLSCREEN_LOCK" "$GAMEMODE_LOCK" "$LUCID_GAMEMODE_MARKER"
 : > "$APPLY_LOG"
 echo "30min" > "$AUTO_ROTATE_FILE"
 printf '1\n' > "$LAST_ROTATION_EPOCH_FILE"
@@ -121,10 +123,25 @@ AUTO_ROTATE=30min
 run_auto_rotation &
 DAEMON_PID=$!
 sleep 2.5
-check "A6 sin apply con lock" "0" "$(wc -l < "$APPLY_LOG" 2>/dev/null || echo 0)"
+check "A6 aplica con fullscreen lock" "yes" "$([[ "$(wc -l < "$APPLY_LOG" 2>/dev/null || echo 0)" -ge 1 ]] && echo yes || echo no)"
 kill "$DAEMON_PID" 2>/dev/null || true
 wait "$DAEMON_PID" 2>/dev/null || true
 rm -f "$FULLSCREEN_LOCK"
+
+echo "== A6b: GameMode pospone la rotación =="
+export AUTO_DAEMON_LOCK="$TEST_DIR/cache/daemon-a6b.lock"
+rm -f "$LAST_ROTATION_EPOCH_FILE"
+: > "$APPLY_LOG"
+printf '1\n' > "$LAST_ROTATION_EPOCH_FILE"
+touch "$GAMEMODE_LOCK"
+AUTO_ROTATE=30min
+run_auto_rotation &
+DAEMON_PID=$!
+sleep 2.5
+check "A6b sin apply con GameMode" "0" "$(wc -l < "$APPLY_LOG" 2>/dev/null || echo 0)"
+kill "$DAEMON_PID" 2>/dev/null || true
+wait "$DAEMON_PID" 2>/dev/null || true
+rm -f "$GAMEMODE_LOCK"
 
 echo "== A7: --auto no llama a rofi (entrypoint con fakes) =="
 echo "off" > "$AUTO_ROTATE_FILE"
