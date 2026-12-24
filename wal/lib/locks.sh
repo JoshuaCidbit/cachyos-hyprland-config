@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Shared wallpaper/GameMode locks. GameMode state lives in Lucid's runtime
-# marker, with a lock file as a fallback for scripts that run outside a session.
+# Locks compartidos de wallpaper y GameMode.
 
 GAMEMODE_LOCK="${GAMEMODE_LOCK:-/tmp/hypr-gamemode.lock}"
 FULLSCREEN_LOCK="${FULLSCREEN_LOCK:-/tmp/hypr-fullscreen.lock}"
@@ -28,6 +27,36 @@ fullscreen_active() {
 
 wallpaper_locked() {
     gamemode_active || fullscreen_active
+}
+
+# Lock de aplicación de wallpaper (fd 8), reentrante por shell.
+WALLPAPER_LOCK_DEPTH="${WALLPAPER_LOCK_DEPTH:-0}"
+wallpaper_lock_acquire() {
+    local timeout="${1:-30}"
+    [[ "$timeout" =~ ^[0-9]+$ ]] || timeout=30
+    if (( WALLPAPER_LOCK_DEPTH > 0 )); then
+        WALLPAPER_LOCK_DEPTH=$(( WALLPAPER_LOCK_DEPTH + 1 ))
+        return 0
+    fi
+    exec 8>"$WALLPAPER_LOCK"
+    if ! flock -w "$timeout" 8; then
+        exec 8>&-
+        return 1
+    fi
+    WALLPAPER_LOCK_DEPTH=1
+    return 0
+}
+
+wallpaper_lock_release() {
+    if (( WALLPAPER_LOCK_DEPTH > 1 )); then
+        WALLPAPER_LOCK_DEPTH=$(( WALLPAPER_LOCK_DEPTH - 1 ))
+        return 0
+    fi
+    if (( WALLPAPER_LOCK_DEPTH == 1 )); then
+        exec 8>&-
+        WALLPAPER_LOCK_DEPTH=0
+    fi
+    return 0
 }
 
 refresh_fullscreen_lock() {

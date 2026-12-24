@@ -9,8 +9,7 @@ source "${LIB_DIR}/locks.sh"
 source "${LIB_DIR}/media.sh"
 source "${LIB_DIR}/backend.sh"
 
-exec 9>"$WALLPAPER_LOCK"
-flock -w 10 9 || exit 0
+wallpaper_lock_acquire 10 || exit 0
 
 refresh_fullscreen_lock
 sync_gamemode_lock
@@ -21,3 +20,5 @@ if wallpaper_locked; then
 else
     restore_last_media
 fi
+
+wallpaper_lock_release

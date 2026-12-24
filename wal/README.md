@@ -83,21 +83,27 @@ El prompt es limpio: `select wallpaper...`.
 
 - Intervalos: `No cambiar`, `30 min`, `1 hora`, `2 horas`, `24 horas`.
 - Al elegir uno con `t`, se persiste en `~/.cache/wal/auto-rotate.conf`.
-- El daemon `--auto` (arrancado desde `~/.config/hypr/hyprland/execs.lua`, junto a
-  `monitor_fullscreen.sh`) relee ese archivo en cada tick: el intervalo elegido
-  con `t` **aplica en caliente**, sin reiniciar nada. Con el intervalo en `off`
-  el daemon sigue vivo esperando a que se active; nunca abre rofi.
+- El daemon `--auto` (arrancado desde `~/.config/hypr/hyprland/execs.lua`) gestiona
+  el estado inicial: rota de inmediato si la rotación está vencida; si no, o en
+  `off`, restaura el último wallpaper una vez.
+- Relee `auto-rotate.conf` en cada tick: el intervalo elegido con `t` **aplica
+  en caliente**, sin reiniciar nada. Con el intervalo en `off` el daemon sigue
+  vivo esperando a que se active; nunca abre rofi.
 - El daemon es un singletón (`flock` sobre `/tmp/hypr-wallpaper-auto.lock`),
-  aplica un wallpaper aleatorio al vencer el plazo y sobrevive a un fallo
-  puntual de `apply_wallpaper`. Con fullscreen **sí rota**: el vídeo queda
-  pausado (la pausa por fullscreen es global, en cualquier workspace/monitor)
-  y el cambio solo actualiza el frame estático y la paleta. Con GameMode activo
-  pospone el cambio hasta desactivarlo, para no ejecutar `ffmpeg`/colores a
-  mitad de una sesión de juego.
+  aplica un wallpaper aleatorio al vencer el plazo y ante un fallo de
+  `apply_wallpaper` reintenta hasta 3 veces (1 s, 2 s, 2 s) antes de volver al
+  tick normal. Con
+  fullscreen **sí rota**: el vídeo queda pausado (la pausa por fullscreen es
+  global, en cualquier workspace/monitor) y el cambio solo actualiza el frame
+  estático y la paleta. Con GameMode activo pospone el cambio hasta
+  desactivarlo, para no ejecutar `ffmpeg`/colores a mitad de una sesión de juego.
+- El lock de aplicación (`WALLPAPER_LOCK`) es reentrante; antes de aplicar se
+  espera (acotado) a que `awww` esté listo.
 - Cada cambio pasa por `~/.config/hypr/scripts/wallpaper/set-wallpaper.sh`, así
   que además de la imagen se actualizan `current_wallpaper`, `current_mode` y la
   paleta de Lucid (respetando el tema activo y `autoColorMode`).
 - `~/.cache/wal/last-rotation-epoch` ancla el próximo cambio entre sesiones.
+  Si falta o no es válido se restaura el último wallpaper y se ancla la hora.
 - Cancelar el submenú de intervalos (Esc) no modifica la configuración; solo
   `No cambiar` la pone en `off`.
 - El picker muestra el temporizador en la barra `-mesg` de rofi solo si la
@@ -133,6 +139,7 @@ El prompt es limpio: `select wallpaper...`.
 | `AUTO_ROTATE` | `off` | Intervalo: `off`, `30min`, `1h`, `2h`, `24h` (entorno > `wal.conf` > default) |
 | `AUTO_ROTATE_FILE` | `~/.cache/wal/auto-rotate.conf` | Archivo persistido del intervalo |
 | `AUTO_TICK_SECS` | `30` | Periodo de sondeo del daemon `--auto` (s) |
+| `AUTO_QUICK_RETRY_MAX` | `3` | Reintentos rápidos de `apply_wallpaper` antes de volver al tick |
 | `LAST_ROTATION_EPOCH_FILE` | `~/.cache/wal/last-rotation-epoch` | Epoch del último cambio |
 | `AUTO_DAEMON_LOCK` | `/tmp/hypr-wallpaper-auto.lock` | Lock de singletón del daemon |
 | `FAVORITES_FILE` | `~/.cache/wal/favorites` | Archivo de favoritos |
@@ -140,6 +147,8 @@ El prompt es limpio: `select wallpaper...`.
 | `WAL_CONF` | `~/.config/wal/wal.conf` | Archivo de configuración |
 | `FRAME_CACHE` | `~/.cache/wallpaper_frames` | Cache de frames |
 | `AWW_BIN` | `/usr/bin/awww` | Daemon awww |
+| `AWWW_SOCKET` | `$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY-awww-daemon.sock` | Override del socket de awww |
+| `AWWW_READY_TIMEOUT_TICKS` | `50` | Pols de 0.1 s esperando a que awww esté listo |
 | `LUCID_SET_WALLPAPER` | `~/.config/hypr/scripts/wallpaper/set-wallpaper.sh` | Script de Lucid que aplica wallpaper y paleta |
 | `WAL_COLORS` | `~/.cache/wal/colors.sh` | Paleta generada por pywal16 |
 | `WAL_DIR` | `~/.cache/wal` | Directorio de estado que vigila el watcher |
@@ -174,8 +183,8 @@ bash tests/run_tests.sh
 
 - `tests/lib_test.sh` → tests unitarios de librerías.
 - `tests/picker_flow_test.sh` → integración del picker con fake rofi.
-- `tests/auto_rotate_test.sh` → daemon `--auto` (hot-reload, locks, no-UI, tolerancia a fallos).
-- `tests/extra_test.sh` → gen_fastfetch (índices base, atomicidad, JSON), watcher (flock/READY) y `restore_last_media`.
+- `tests/auto_rotate_test.sh` → daemon `--auto` (rotación, arranque, epoch, reintentos y no-UI).
+- `tests/extra_test.sh` → gen_fastfetch, watcher, `restore_last_media`, lock reentrante y espera de `awww`.
 - `tests/toggle_wallpaper_test.sh` → pausa/reanudación, guard de fullscreen, estáticos y ajuste `liveWallpapers` con `hyprctl` falso.
 - `tests/fixtures/rofi` → fake de rofi (inyecta selección vía archivo).
 - El runner crea una raíz temporal con `mktemp -d` (respeta `TMPDIR`), aísla

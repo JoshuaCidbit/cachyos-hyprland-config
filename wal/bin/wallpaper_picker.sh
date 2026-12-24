@@ -52,11 +52,10 @@ ensure_awww_daemon
 # ── Modo kill (fullscreen): mata mpvpaper, restaura y sale ──
 # Solo mata mpvpaper; awww queda mostrando el último frame como imagen estática
 if $KILL_MODE; then
-    exec 8>"$WALLPAPER_LOCK"
-    flock -w 10 8 || exit 0
+    wallpaper_lock_acquire 10 || exit 0
     stop_video_backend
     show_cached_frame
-    exec 8>&-
+    wallpaper_lock_release
     exit 0
 fi
 

@@ -16,6 +16,8 @@ fi
 
 AWWW_DAEMON_BIN="${AWWW_DAEMON_BIN:-awww-daemon}"
 AWWW_DAEMON_NAME="${AWWW_DAEMON_NAME:-awww-daemon}"
+AWWW_SOCKET="${AWWW_SOCKET:-}"
+AWWW_READY_TIMEOUT_TICKS="${AWWW_READY_TIMEOUT_TICKS:-50}"
 MPVPAPER_BIN="${MPVPAPER_BIN:-mpvpaper}"
 LAST_MEDIA_FILE="${LAST_MEDIA_FILE:-${HOME}/.cache/wal/last-media}"
 MPVPAPER_LOG="${MPVPAPER_LOG:-${HOME}/.cache/wal/mpvpaper.log}"
@@ -30,17 +32,42 @@ WAL_WATCHER_BIN="${WAL_WATCHER_BIN:-${HOME}/.config/wal/bin/wal-colors-watcher.s
 : "${MONITOR:=*}"
 : "${AWW_BIN:=awww}"
 
+_awww_socket_path() {
+    if [[ -n "${AWWW_SOCKET:-}" ]]; then
+        printf '%s\n' "$AWWW_SOCKET"
+        return 0
+    fi
+    if [[ -n "${XDG_RUNTIME_DIR:-}" && -n "${WAYLAND_DISPLAY:-}" ]]; then
+        printf '%s/%s-awww-daemon.sock\n' "$XDG_RUNTIME_DIR" "$WAYLAND_DISPLAY"
+        return 0
+    fi
+    return 1
+}
+
+_awww_daemon_ready() {
+    pgrep -x "$AWWW_DAEMON_NAME" >/dev/null 2>&1 || return 1
+    local sock
+    if sock="$(_awww_socket_path)"; then
+        [[ -S "$sock" ]] || return 1
+    fi
+    return 0
+}
+
 ensure_awww_daemon() {
-    if pgrep -x "$AWWW_DAEMON_NAME" >/dev/null 2>&1; then
+    if _awww_daemon_ready; then
         return 0
     fi
 
-    mkdir -p "$(dirname "$LAST_MEDIA_FILE")"
-    setsid -f "$AWWW_DAEMON_BIN" >/dev/null 2>&1 8>&- 9>&- || true
+    if ! pgrep -x "$AWWW_DAEMON_NAME" >/dev/null 2>&1; then
+        mkdir -p "$(dirname "$LAST_MEDIA_FILE")"
+        setsid -f "$AWWW_DAEMON_BIN" >/dev/null 2>&1 8>&- 9>&- || true
+    fi
 
-    local waited=0
-    while (( waited < 50 )); do
-        if pgrep -x "$AWWW_DAEMON_NAME" >/dev/null 2>&1; then
+    # Espera acotada a que awww esté listo.
+    local waited=0 limit="${AWWW_READY_TIMEOUT_TICKS:-50}"
+    [[ "$limit" =~ ^[0-9]+$ ]] && (( limit > 0 )) || limit=50
+    while (( waited < limit )); do
+        if _awww_daemon_ready; then
             return 0
         fi
         sleep 0.1
@@ -190,8 +217,7 @@ apply_wallpaper() {
     fi
     [[ -x "$LUCID_SET_WALLPAPER" ]] || return 1
 
-    exec 8>"$WALLPAPER_LOCK"
-    flock -w 30 8 || { exec 8>&-; return 1; }
+    wallpaper_lock_acquire 30 || return 1
 
     local rc=0
     if [[ "${SKIP_WAL:-false}" == "true" ]]; then
@@ -215,7 +241,7 @@ apply_wallpaper() {
         apply_wal_extras || true
     fi
 
-    exec 8>&-
+    wallpaper_lock_release
     return "$rc"
 }
 

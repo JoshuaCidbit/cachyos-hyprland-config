@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # extra_test.sh — pruebas extra del sistema wal: gen_fastfetch (índices base
-# 0-15 repintables por OSC 4), watcher (instancia única vía flock) y
-# restore_last_media.
+# 0-15 repintables por OSC 4), watcher (instancia única vía flock),
+# restore_last_media, locks y backend awww.
 # Se corre con la suite: bash wal/tests/run_tests.sh
 set -uo pipefail
 
@@ -163,6 +163,119 @@ check "last-media ausente -> fallback al vídeo homónimo" "$vid" "$(restore_res
 
 rm -f "$R1_HIST"
 check "sin candidato -> no aplica nada" "" "$(restore_result)"
+
+echo "== L1: lock de wallpaper reentrante (arbiter no se autobloquea) =="
+LOCK_T2="$TEST_HOME/wallpaper.lock"
+start_ns=$(date +%s%N)
+lock_out=$(env WALLPAPER_LOCK="$LOCK_T2" bash -c '
+    source "$1/lib/locks.sh"
+    wallpaper_lock_acquire 2 || exit 1
+    if flock -n "$WALLPAPER_LOCK" true 2>/dev/null; then
+        echo unheld; exit 3
+    fi
+    wallpaper_lock_acquire 2 || exit 2
+    wallpaper_lock_acquire 2 || exit 2
+    wallpaper_lock_release
+    wallpaper_lock_release
+    wallpaper_lock_release
+    if flock -n "$WALLPAPER_LOCK" true 2>/dev/null; then
+        echo ok
+    else
+        echo locked
+    fi
+' _ "$WAL_ROOT")
+end_ns=$(date +%s%N)
+elapsed_ms=$(( (end_ns - start_ns) / 1000000 ))
+check "L1 anidado adquiere sin bloquear" "ok" "$lock_out"
+check "L1 sin espera de timeout (<1000 ms)" "yes" "$([[ $elapsed_ms -lt 1000 ]] && echo yes || echo no)"
+
+echo "== L2: wallpaper_arbiter restaura sin autobloquearse en el lock =="
+ARB_HOME="$TEST_HOME/arb-home"
+ARB_BIN="$TEST_HOME/arb-bin"
+mkdir -p "$ARB_HOME" "$ARB_BIN"
+ARB_IMG="$TEST_HOME/arb-wall.jpg"
+: > "$ARB_IMG"
+ARB_SET_LOG="$TEST_HOME/arb-set.log"
+ARB_SET="$ARB_BIN/fake-set-wallpaper"
+cat > "$ARB_SET" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$1" >> "$ARB_SET_LOG"
+exit 0
+EOF
+chmod +x "$ARB_SET"
+cat > "$ARB_BIN/hyprctl" <<'EOF'
+#!/usr/bin/env bash
+echo '[]'
+EOF
+chmod +x "$ARB_BIN/hyprctl"
+printf '%s\n' "$ARB_IMG" > "$ARB_HOME/last-media"
+start_ns=$(date +%s%N)
+env PATH="$ARB_BIN:$PATH" HOME="$ARB_HOME" \
+    WAL_CONF="$ARB_HOME/no-wal.conf" \
+    WALLPAPER_LOCK="$ARB_HOME/wallpaper.lock" \
+    FULLSCREEN_LOCK="$ARB_HOME/fullscreen.lock" \
+    GAMEMODE_LOCK="$ARB_HOME/gamemode.lock" \
+    LUCID_GAMEMODE_MARKER="$ARB_HOME/lucid-gamemode" \
+    LAST_MEDIA_FILE="$ARB_HOME/last-media" \
+    LUCID_SET_WALLPAPER="$ARB_SET" \
+    ARB_SET_LOG="$ARB_SET_LOG" \
+    WAL_WATCHER_BIN="$ARB_HOME/no-watcher" \
+    WAL_COLORS="$ARB_HOME/no-colors.sh" \
+    timeout 5 "$WAL_ROOT/bin/wallpaper_arbiter.sh" >/dev/null 2>&1
+rc=$?
+end_ns=$(date +%s%N)
+elapsed_ms=$(( (end_ns - start_ns) / 1000000 ))
+check "L2 arbiter termina sin timeout" "0" "$rc"
+check "L2 arbiter aplicó el último wallpaper" "$ARB_IMG" "$(cat "$ARB_SET_LOG" 2>/dev/null || true)"
+check "L2 arbiter sin espera de 30 s (<3000 ms)" "yes" "$([[ $elapsed_ms -lt 3000 ]] && echo yes || echo no)"
+
+echo "== B1: ensure_awww_daemon espera a que el backend esté listo =="
+AWWW_SOCK_T="$TEST_HOME/awww-test.sock"
+python3 - "$AWWW_SOCK_T" <<'PY'
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.close()
+PY
+FAKE_PGREP_DIR="$TEST_HOME/fake-pgrep"
+mkdir -p "$FAKE_PGREP_DIR"
+cat > "$FAKE_PGREP_DIR/pgrep" <<'EOF'
+#!/usr/bin/env bash
+n="$(cat "$PGREP_COUNT" 2>/dev/null || echo 0)"
+n=$((n + 1))
+printf '%s\n' "$n" > "$PGREP_COUNT"
+(( n < 4 )) && exit 1
+exit 0
+EOF
+chmod +x "$FAKE_PGREP_DIR/pgrep"
+PGC="$TEST_HOME/pgrep-count"
+mkdir -p "$TEST_HOME/bin-awww"
+cat > "$TEST_HOME/bin-awww/true-awww-daemon" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+chmod +x "$TEST_HOME/bin-awww/true-awww-daemon"
+env PATH="$FAKE_PGREP_DIR:$PATH" PGREP_COUNT="$PGC" \
+    AWWW_SOCKET="$AWWW_SOCK_T" AWWW_DAEMON_NAME=fake-awww \
+    AWWW_DAEMON_BIN="$TEST_HOME/bin-awww/true-awww-daemon" \
+    AWWW_READY_TIMEOUT_TICKS=20 \
+    bash -c 'source "$1/lib/backend.sh"; ensure_awww_daemon' _ "$WAL_ROOT" >/dev/null 2>&1
+rc=$?
+check "B1 espera varios polls hasta estar listo" "0" "$rc"
+check "B1 sondeó al menos 3 veces antes de listo" "yes" "$([[ "$(cat "$PGC" 2>/dev/null || echo 0)" -ge 3 ]] && echo yes || echo no)"
+
+echo "== B2: ensure_awww_daemon acota la espera si nunca está listo =="
+start_ns=$(date +%s%N)
+env PATH="$PATH" AWWW_SOCKET="$TEST_HOME/never.sock" \
+    AWWW_DAEMON_NAME=awww-absent-test-name \
+    AWWW_DAEMON_BIN="$TEST_HOME/bin-awww/true-awww-daemon" \
+    AWWW_READY_TIMEOUT_TICKS=2 \
+    bash -c 'source "$1/lib/backend.sh"; ensure_awww_daemon' _ "$WAL_ROOT" >/dev/null 2>&1
+rc=$?
+end_ns=$(date +%s%N)
+elapsed_ms=$(( (end_ns - start_ns) / 1000000 ))
+check "B2 devuelve fallo si no está listo" "yes" "$([[ $rc -ne 0 ]] && echo yes || echo no)"
+check "B2 espera acotada (<1500 ms)" "yes" "$([[ $elapsed_ms -lt 1500 ]] && echo yes || echo no)"
 
 echo
 echo "== RESULT: extra_test pass=$PASS fail=$FAIL"

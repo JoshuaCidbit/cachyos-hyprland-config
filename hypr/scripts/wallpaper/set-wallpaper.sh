@@ -348,9 +348,27 @@ else
     exit 1
 fi
 
-if ! "$WP_CLI" query &>/dev/null; then
-    "$WP_DAEMON" &>/dev/null &
-    sleep 0.5
+# wait (bounded) until the wallpaper daemon is ready
+wp_daemon_ready() {
+    "$WP_CLI" query &>/dev/null && return 0
+    pgrep -x "$WP_DAEMON" >/dev/null 2>&1 || return 1
+    [[ -n "${XDG_RUNTIME_DIR:-}" && -n "${WAYLAND_DISPLAY:-}" ]] || return 1
+    case "$WP_CLI" in
+        awww) [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY-awww-daemon.sock" ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+if ! wp_daemon_ready; then
+    if ! pgrep -x "$WP_DAEMON" >/dev/null 2>&1; then
+        "$WP_DAEMON" &>/dev/null &
+    fi
+    WP_WAITED=0
+    while (( WP_WAITED < 50 )); do
+        wp_daemon_ready && break
+        sleep 0.1
+        WP_WAITED=$(( WP_WAITED + 1 ))
+    done
 fi
 
 DEFAULT_TRANS=(--transition-type fade --transition-duration 1 --transition-fps 60)
