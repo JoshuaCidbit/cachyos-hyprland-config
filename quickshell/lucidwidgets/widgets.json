@@ -1,0 +1,135 @@
+{
+  "nextId": 24,
+  "boardFull": true,
+  "laidScale": 1.05,
+  "preset": "",
+  "saved": [],
+  "last": [
+    {
+      "uid": "w6",
+      "type": "visualiser",
+      "variant": "bars",
+      "wx": 0,
+      "wy": 940,
+      "bw": 1920,
+      "bh": 140,
+      "pinned": true,
+      "zoom": 1,
+      "zOrder": 32,
+      "screenName": "",
+      "opts": {
+        "density": "fine",
+        "tint": "gradient",
+        "frost": true,
+        "rounded": true,
+        "flip": false,
+        "idleFade": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w18",
+      "type": "media",
+      "variant": "row",
+      "wx": 40,
+      "wy": 800,
+      "bw": 330,
+      "bh": 118,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 35,
+      "screenName": "",
+      "opts": {
+        "artTint": true,
+        "showProgress": true,
+        "scroll": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w19",
+      "type": "clock",
+      "variant": "digital",
+      "wx": 40,
+      "wy": 100,
+      "bw": 280,
+      "bh": 148,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 33,
+      "screenName": "",
+      "opts": {
+        "hourMode": "auto",
+        "seconds": false,
+        "dot": true,
+        "showDate": true,
+        "shape": "cookie9",
+        "zones": "eu",
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w20",
+      "type": "weather",
+      "variant": "current",
+      "wx": 1603,
+      "wy": 100,
+      "bw": 264,
+      "bh": 168,
+      "pinned": false,
+      "zoom": 1,
+      "zOrder": 34,
+      "screenName": "",
+      "opts": {
+        "tone": "auto"
+      }
+    }
+  ],
+  "stash": [],
+  "instances": [
+    {
+      "uid": "w6",
+      "type": "visualiser",
+      "variant": "bars",
+      "wx": 0,
+      "wy": 940,
+      "bw": 1920,
+      "bh": 140,
+      "pinned": true,
+      "zoom": 1,
+      "zOrder": 49,
+      "screenName": "",
+      "opts": {
+        "density": "fine",
+        "tint": "accent",
+        "frost": true,
+        "rounded": true,
+        "flip": false,
+        "idleFade": true,
+        "tone": "auto"
+      }
+    },
+    {
+      "uid": "w23",
+      "type": "clock",
+      "variant": "minimal",
+      "wx": 40,
+      "wy": 748,
+      "bw": 260,
+      "bh": 96,
+      "pinned": false,
+      "zoom": 1.75,
+      "zOrder": 48,
+      "screenName": "",
+      "opts": {
+        "hourMode": "auto",
+        "seconds": false,
+        "dot": true,
+        "showDate": true,
+        "shape": "cookie9",
+        "zones": "eu",
+        "tone": "auto"
+      }
+    }
+  ]
+}

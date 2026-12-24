@@ -54,8 +54,8 @@ post_hook = 'pywalfox update 2>/dev/null || true'
 
 [templates.zen]
 input_path = '~/.config/matugen/templates/zen-userchrome.css'
-output_path = '~/.config/zen/Default (release)/chrome/lucid-zen.css'
+output_path = '/home/joshua/.config/zen/ur77up6d.Default (release)/chrome/lucid-zen.css'
 
 [templates.zen-sites]
 input_path = '~/.config/matugen/templates/zen-sites.css'
-output_path = '~/.config/zen/Default (release)/chrome/lucid-sites.css'
+output_path = '/home/joshua/.config/zen/ur77up6d.Default (release)/chrome/lucid-sites.css'

@@ -36,6 +36,13 @@
 /kitty/*.pre-lucid-*
 /kitty/matugen-colors.conf
 
+# ── paletas dinámicas de Lucid / pywal y frames de live wallpaper ──
+/hypr/lucid-settings.lua
+/lucid/themes/pywal/quickshell.json
+/lucid/themes/pywal/quickshell-light.json
+live-frames/
+*.backup-*
+
 # ── bytecode / basura ──
 __pycache__/
 *.pyc
