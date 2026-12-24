@@ -84,6 +84,68 @@ _apply_cava() {
     pkill -SIGUSR1 cava || true
 }
 
+_apply_sddm() {
+    local wal_dir="${HOME}/.cache/wal"
+    local tpl="${wal_dir}/sddm_theme.conf.tpl"
+    local conf="${wal_dir}/sddm_theme.conf"
+    local bg="${wal_dir}/sddm_background.jpg"
+    local sync_bin="/usr/local/bin/sddm-pixie-sync.sh"
+    local img=""
+    local tmp=""
+
+    [[ -f "$tpl" ]] || return 0
+
+    # Colores actuales de pywal (color4/color6/background/foreground).
+    WAL_COLORS="${WAL_COLORS:-${wal_dir}/colors.sh}" load_wal_colors
+
+    # La plantilla trae marcadores %PRIMARY% etc.; se renderiza antes de
+    # dejarla en sddm_theme.conf (si no los tuviera, queda igual que copiarla).
+    tmp=$(mktemp "${wal_dir}/.sddm_theme.XXXXXX") || return 0
+    if sed \
+        -e "s/%PRIMARY%/${color4}/" \
+        -e "s/%ACCENT%/${color6}/" \
+        -e "s/%BACKGROUND%/${background}/" \
+        -e "s/%TEXT%/${foreground}/" \
+        "$tpl" > "$tmp"; then
+        chmod 644 "$tmp" 2>/dev/null || true
+        mv -f "$tmp" "$conf" || rm -f "$tmp"
+    else
+        rm -f "$tmp"
+    fi
+
+    # Wallpaper actual: primero el estado de Lucid, luego el historial de wal.
+    if [[ -r "${HOME}/.cache/current_wallpaper" ]]; then
+        IFS= read -r img < "${HOME}/.cache/current_wallpaper" || true
+    fi
+    if [[ -z "$img" || ! -f "$img" ]]; then
+        img=""
+        if [[ -r "${wal_dir}/wal" ]]; then
+            IFS= read -r img < "${wal_dir}/wal" || true
+        fi
+    fi
+    if [[ -n "$img" && -f "$img" ]]; then
+        tmp="${wal_dir}/.sddm_background.$$.jpg"
+        if command -v magick >/dev/null 2>&1; then
+            magick "$img" -auto-orient -strip -quality 90 "$tmp" 2>/dev/null \
+                || cp -f "$img" "$tmp" || true
+        elif command -v convert >/dev/null 2>&1; then
+            convert "$img" -auto-orient -strip -quality 90 "$tmp" 2>/dev/null \
+                || cp -f "$img" "$tmp" || true
+        else
+            cp -f "$img" "$tmp" || true
+        fi
+        if [[ -f "$tmp" ]]; then
+            chmod 644 "$tmp" 2>/dev/null || true
+            mv -f "$tmp" "$bg" || rm -f "$tmp"
+        fi
+    fi
+
+    if [[ -x "$sync_bin" ]]; then
+        sudo -n "$sync_bin" >/dev/null 2>&1 || true
+    fi
+    return 0
+}
+
 # Extras propios de wal que Lucid no repinta. Se llaman después de que
 # set-wallpaper.sh haya derivado la paleta, solo si el tema activo es pywal.
 # La terminal viva, fastfetch y pywalfox los actualiza wal-colors-watcher.sh
@@ -98,4 +160,5 @@ apply_wal_extras() {
     _apply_kitty
     _apply_btop
     _apply_cava
+    _apply_sddm
 }
