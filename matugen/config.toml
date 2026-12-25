@@ -16,10 +16,24 @@ output_path = '~/.cache/matugen/vscode-colors.json'
 input_path = '~/.config/matugen/templates/hyprland-colors.lua'
 output_path = '~/.config/hypr/colors.lua'
 
+[templates.hyprland-scheme]
+input_path = '~/.config/matugen/templates/hyprland-scheme.lua'
+output_path = '~/.config/hypr/scheme/current.lua'
+
 [templates.kitty]
 input_path = '~/.config/matugen/templates/kitty.conf'
 output_path = '~/.config/kitty/matugen-colors.conf'
 post_hook = 'killall -SIGUSR1 kitty 2>/dev/null || true'
+
+[templates.foot]
+input_path = '~/.config/matugen/templates/foot-colors.ini'
+output_path = '~/.config/foot/colors-matugen.ini'
+post_hook = '~/.config/lucid/foot-reload.sh 2>/dev/null || true'
+
+[templates.btop]
+input_path = '~/.config/matugen/templates/btop-lucid.theme'
+output_path = '~/.config/btop/themes/lucid.theme'
+post_hook = 'pkill -SIGUSR2 btop 2>/dev/null || true'
 
 [templates.gtk3]
 input_path = '~/.config/matugen/templates/gtk-colors.css'

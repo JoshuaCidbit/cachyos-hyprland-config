@@ -9,12 +9,14 @@
 # repo para que otra instalación nazca con sus propios valores
 /hypr/scheme/current.lua
 /btop/themes/pywal.theme
+/btop/themes/lucid.theme
 /cava/config
 /fastfetch/config.jsonc
 /fish/fish_variables
 
 # ── terminal temporal de pywal (foot) ──
 /foot/colors-pywal.ini
+/foot/colors-matugen.ini
 /fuzzel/colors-pywal.ini
 
 # ── paleta de GTK y qt6ct (la escribe matugen; el resto de los archivos va) ──

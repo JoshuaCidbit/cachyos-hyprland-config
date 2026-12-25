@@ -381,7 +381,12 @@ render_templates() {
     fi
     rm -rf "$work"
 }
-render_templates || true
+# Static themes must not rewrite the matugen templates (those belong to the
+# wallpaper/matugen pipeline); keep this opt-in, while pywal still mirrors its
+# palette through them.
+if [[ "$THEME" == "pywal" || "${APPLY_THEME_RENDER_TEMPLATES:-0}" == "1" ]]; then
+    render_templates || true
+fi
 
 # steam — an older setup gave millennium's material theme a matugen config of its
 # own. the installer registers it as an ordinary template now, and once the
