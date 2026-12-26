@@ -139,5 +139,17 @@ apply_wallpaper "$img" >/dev/null
 check "apply_wallpaper: --dry-run no invoca set-wallpaper.sh" "false" "$([[ -f "$FAKE_LUCID_LOG" ]] && echo true || echo false)"
 export DRY_RUN=false
 
+echo "== T10: apply_wallpaper solo arranca el watcher de pywal con tema pywal =="
+WATCHER_LOG="$WAL_TEST_ROOT/watcher-calls"
+ensure_wal_watcher() { printf 'called\n' >> "$WATCHER_LOG"; return 0; }
+apply_wal_extras() { return 0; }
+rm -f "$WATCHER_LOG"
+echo "matugen" > "${CURRENT_THEME_FILE:-$HOME/.cache/current_theme}"
+apply_wallpaper "$img" >/dev/null
+check "tema matugen: no arranca watcher pywal" "false" "$([[ -f "$WATCHER_LOG" ]] && echo true || echo false)"
+echo "pywal" > "${CURRENT_THEME_FILE:-$HOME/.cache/current_theme}"
+apply_wallpaper "$img" >/dev/null
+check "tema pywal: arranca watcher pywal" "true" "$([[ -f "$WATCHER_LOG" ]] && echo true || echo false)"
+
 echo "== RESULT: lib_test pass=${PASS} fail=${FAIL}"
 [[ $FAIL -eq 0 ]]

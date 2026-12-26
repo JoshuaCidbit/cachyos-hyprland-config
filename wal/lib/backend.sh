@@ -228,8 +228,12 @@ apply_wallpaper() {
     else
         # Lucid gestiona el vídeo con LiveWall; detener mpvpaper heredado
         stop_video_backend
-        # El watcher debe estar escuchando antes de que wal escriba sequences
-        ensure_wal_watcher || echo "warning: wal-colors-watcher no arrancó a tiempo" >&2
+        local theme=""
+        theme=$(cat "${CURRENT_THEME_FILE:-${HOME}/.cache/current_theme}" 2>/dev/null || true)
+        if [[ "$theme" == "pywal" ]]; then
+            # El watcher debe estar escuchando antes de que wal escriba sequences
+            ensure_wal_watcher || echo "warning: wal-colors-watcher no arrancó a tiempo" >&2
+        fi
         # set-wallpaper.sh actualiza wallpaper, estado y paleta
         "$LUCID_SET_WALLPAPER" "$path" || rc=1
     fi

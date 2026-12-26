@@ -26,10 +26,6 @@ export ROFI_CALL_COUNT="$TEST_DIR/cache/rofi-count"
 export ROFI_ARGS_LOG="$TEST_DIR/cache/rofi-args.txt"
 export DRY_RUN=false
 
-# Variables de color que espera build_grid_theme (solo se usa en el submenú)
-export color0="#11111b" color1="#89b4fa" color2="#a6e3a1" color3="#f9e2af"
-export color4="#89dceb" color5="#cba6f7" color6="#94e2d5" color7="#bac2de"
-
 source "${WAL_ROOT}/lib/config.sh"
 source "${WAL_ROOT}/lib/locks.sh"
 source "${WAL_ROOT}/lib/theme.sh"

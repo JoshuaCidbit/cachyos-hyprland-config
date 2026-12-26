@@ -11,6 +11,10 @@ validate_wall_dir() {
 }
 
 validate_wal_bin() {
+    $SKIP_WAL && return 0
+    local theme=""
+    theme=$(cat "${CURRENT_THEME_FILE:-${HOME}/.cache/current_theme}" 2>/dev/null || true)
+    [[ "$theme" == "pywal" ]] || return 0
     if ! command -v "$WAL_BIN" &>/dev/null; then
         notify-send -u critical "wallpaper-picker" \
             "Binario de pywal16 no encontrado: $WAL_BIN" 2>/dev/null || true

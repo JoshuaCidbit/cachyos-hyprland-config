@@ -1,22 +1,27 @@
-# wal — Wallpaper & Color System (pywal16)
+# wal — Wallpaper & Color System (Lucid / matugen con soporte pywal)
 
-Sistema de wallpapers y temas de color unificado sobre **pywal16**.
+Sistema de wallpapers y picker **rofi**, integrado con el sistema de temas de
+Lucid: la paleta activa se lee de `~/.cache/quickshell/matugen.json` (la
+escribe matugen, `apply-theme.sh` o pywal).
 
 - Selección de wallpaper vía **rofi** (picker grid con iconos).
-- Toda la paleta de color sale de **pywal16** (`/usr/bin/wal`) y se propaga a
-  Hyprland, kitty, btop, cava, SDDM, fastfetch, etc. (un solo tema, sin selección
-  selectiva).
+- El tema de rofi usa los roles Material de la paleta activa (`surface`,
+  `primary`, `on_surface`, etc.), por lo que acompaña a matugen en oscuro/claro.
+  Se recarga en cada apertura del picker.
 - **Rotación automática** de wallpapers con temporizador visible en el picker;
   el daemon lo arranca el `exec` de Hyprland (`--auto`).
+- pywal16 sigue soportado como tema (`~/.cache/current_theme` = `pywal`); en ese
+  caso se mantienen el watcher y los extras de pywal.
 
 ## Requisitos
 
-- `pywal16` (binario: `/usr/bin/wal` — sobreescribible con `WAL_BIN`)
 - `rofi` ≥ 2.0
 - `awww` (daemon de wallpapers animados)
 - Hyprland + `hyprctl`, `hyprctl` para recargas
+- `jq` (para leer la paleta JSON activa)
+- `pywal16` (binario: `/usr/bin/wal`) solo si se usa el tema `pywal`
 - Opcionales: `mpvpaper`, `ffmpeg`, `magick`/`convert`, `notify-send`, `kitty`,
-  `fastfetch`, `btop`, `cava`, `socat`, `jq` (solo si se usan esos flujos)
+  `fastfetch`, `btop`, `cava`, `socat`
 
 ## Uso
 
@@ -38,6 +43,21 @@ Dentro del picker:
 
 El prompt es limpio: `select wallpaper...`.
 
+### Colores del picker
+
+`load_wal_colors` (`lib/colors.sh`) resuelve la paleta en este orden:
+
+1. `~/.cache/quickshell/matugen.json` — paleta activa de Lucid.
+2. `~/.cache/wal/colors.json` — compatibilidad pywalfox / matugen.
+3. `~/.cache/wal/colors.sh` — pywal16 heredado.
+4. Catppuccin Mocha — último recurso.
+
+`lib/theme.sh` consume roles semánticos (no slots ANSI) y se recarga en cada
+`build_grid_theme`, así que un cambio de wallpaper/colores se refleja en la
+siguiente apertura del picker. Con `~/.cache/current_theme` = `pywal` se exige
+`/usr/bin/wal` y se arranca `wal-colors-watcher.sh`; con matugen/temas estáticos
+no se requiere pywal.
+
 ### Recoloreado en vivo (pywal)
 
 - `wal/bin/wal-colors-watcher.sh` es un singletón por usuario (`flock` sobre
@@ -47,8 +67,8 @@ El prompt es limpio: `select wallpaper...`.
   `~/.config/fastfetch/config.jsonc` con índices base 0-15 y ejecuta
   `pywalfox update`. Solo actúa cuando `~/.cache/current_theme` es `pywal`.
 - `wal/lib/backend.sh` arranca el watcher antes de aplicar el wallpaper
-  (`ensure_wal_watcher`) y espera la marca `WAL_WATCHER_READY`; falla con aviso
-  si no queda listo a tiempo.
+  (`ensure_wal_watcher`) cuando el tema activo es `pywal`, y espera la marca
+  `WAL_WATCHER_READY`; falla con aviso si no queda listo a tiempo.
 - `fastfetch/gen_fastfetch.sh` escribe la config de forma atómica (temporal +
   `mv`) usando índices de slot 0-15, que es lo único que OSC 4 repinta en
   caliente.
@@ -121,7 +141,7 @@ El prompt es limpio: `select wallpaper...`.
 
 | Variable | Default | Descripción |
 |---|---|---|
-| `WAL_BIN` | `/usr/bin/wal` | Binario de pywal16 |
+| `WAL_BIN` | `/usr/bin/wal` | Binario de pywal16 (solo tema `pywal`) |
 | `WALL_DIR` | `~/Pictures/wallpapers/1440p` (`WALLPAPER_DIR`) | Directorio de wallpapers |
 | `WALL_TRANSITION` | `wipe` | Transición: `none\|simple\|fade\|left\|right\|top\|bottom\|wipe\|wave\|grow\|center\|any\|outer\|random` |
 | `WALL_TRANSITION_DUR` | `1` | Duración de transición (s) |
@@ -150,7 +170,10 @@ El prompt es limpio: `select wallpaper...`.
 | `AWWW_SOCKET` | `$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY-awww-daemon.sock` | Override del socket de awww |
 | `AWWW_READY_TIMEOUT_TICKS` | `50` | Pols de 0.1 s esperando a que awww esté listo |
 | `LUCID_SET_WALLPAPER` | `~/.config/hypr/scripts/wallpaper/set-wallpaper.sh` | Script de Lucid que aplica wallpaper y paleta |
-| `WAL_COLORS` | `~/.cache/wal/colors.sh` | Paleta generada por pywal16 |
+| `WAL_COLORS` | `~/.cache/wal/colors.sh` | Paleta de pywal16 (fallback legacy) |
+| `WAL_COLORS_JSON` | `~/.cache/wal/colors.json` | Paleta pywalfox (fallback) |
+| `LUCID_PALETTE` | `~/.cache/quickshell/matugen.json` | Paleta activa de Lucid (fuente principal) |
+| `CURRENT_THEME_FILE` | `~/.cache/current_theme` | Tema activo (`matugen`, `pywal`, estático) |
 | `WAL_DIR` | `~/.cache/wal` | Directorio de estado que vigila el watcher |
 | `WAL_WATCHER_LOCK` | `${XDG_RUNTIME_DIR:-/tmp}/wal-colors-watcher.lock` | Lock singleton del watcher |
 | `WAL_WATCHER_READY` | `${WAL_WATCHER_LOCK}.ready` | Marca de watcher listo (handshake) |

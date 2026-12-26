@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Requiere que load_wal_colors (lib/colors.sh) haya sido llamado antes,
-# ya que usa las variables color0..color7.
+# Tema de rofi a partir de la paleta activa (lib/colors.sh).
+
+if ! declare -F load_wal_colors >/dev/null 2>&1; then
+    # shellcheck source=colors.sh
+    source "$(dirname "${BASH_SOURCE[0]}")/colors.sh"
+fi
+
 # ── Tema de rofi ──
 
 build_grid_theme() {
+    load_wal_colors
     cat <<EOF
 * {
     font: "JetBrainsMono Nerd Font 11";
@@ -15,8 +21,8 @@ window {
     location: center;
     border: 2px;
     border-radius: 22px;
-    border-color: ${color1};
-    background-color: ${color0}cc;
+    border-color: ${THEME_PRIMARY};
+    background-color: ${THEME_SURFACE}cc;
     padding: 18px;
 }
 mainbox {
@@ -27,33 +33,33 @@ mainbox {
 inputbar {
     padding: 12px 16px;
     border-radius: 16px;
-    background-color: ${color0}55;
+    background-color: ${THEME_SURFACE_CONTAINER}88;
     children: [ entry ];
 }
 prompt {
     enabled: false;
-    text-color: ${color1};
+    text-color: ${THEME_PRIMARY};
     background-color: transparent;
     margin: 0px 8px 0px 0px;
 }
 entry {
     placeholder: "Search wallpaper...";
-    placeholder-color: ${color7}66;
-    text-color: ${color7};
+    placeholder-color: ${THEME_ON_SURFACE_VARIANT}66;
+    text-color: ${THEME_ON_SURFACE};
     background-color: transparent;
 }
 message {
     enabled: true;
     padding: 8px 16px;
     margin: 0px 0px 0px 0px;
-    text-color: ${color1};
+    text-color: ${THEME_PRIMARY};
     background-color: transparent;
     horizontal-align: 0.5;
     border: 0;
     border-radius: 0;
 }
 textbox {
-    text-color: ${color1};
+    text-color: ${THEME_PRIMARY};
 }
 listview {
     columns: 3;
@@ -71,9 +77,9 @@ element {
     padding: 10px;
     spacing: 10px;
     border-radius: 18px;
-    background-color: ${color0}88;
+    background-color: ${THEME_SURFACE_CONTAINER}88;
     border: 2px;
-    border-color: ${color2}22;
+    border-color: ${THEME_OUTLINE_VARIANT}44;
 }
 element normal.normal,
 element normal.active,
@@ -81,16 +87,16 @@ element normal.urgent,
 element alternate.normal,
 element alternate.active,
 element alternate.urgent {
-    background-color: ${color0}88;
+    background-color: ${THEME_SURFACE_CONTAINER}88;
     border: 2px;
-    border-color: ${color2}22;
+    border-color: ${THEME_OUTLINE_VARIANT}44;
 }
 element selected.normal,
 element selected.active,
 element selected.urgent {
-    background-color: ${color3}44;
+    background-color: ${THEME_PRIMARY_CONTAINER}66;
     border: 2px;
-    border-color: ${color3};
+    border-color: ${THEME_PRIMARY};
 }
 element-icon {
     size: 210px;
@@ -101,7 +107,7 @@ element-icon {
 }
 element-text {
     horizontal-align: 0.5;
-    text-color: ${color7};
+    text-color: ${THEME_ON_SURFACE};
     background-color: transparent;
 }
 EOF

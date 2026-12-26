@@ -21,12 +21,12 @@ parse_flags "$@"
 source "${LIB_DIR}/validate.sh"
 validate_env
 
-# ── 4. Colores de pywal16 (expone color0..color15) ──
+# ── 4. Paleta activa ──
 # shellcheck source=../lib/colors.sh
 source "${LIB_DIR}/colors.sh"
 load_wal_colors
 
-# ── 5. Tema de rofi (usa color0..color7) ──
+# ── 5. Tema de rofi ──
 # shellcheck source=../lib/theme.sh
 source "${LIB_DIR}/theme.sh"
 
