@@ -70,8 +70,6 @@ BASE_NEUTRAL_CHROMA = 0.15
 # chromatic pixels past this share of the picture make it colourful whatever
 # the quantized accent says
 COLOURFUL_SHARE = 0.30
-# siblings inside one family sit closer than separate voices may
-SIBLING_STEP = 18 / 360
 # a sibling hue this far from the base accent is a real second voice; closer
 # than this and the eye reads it as the same colour
 MONO_SIBLING_STEP = 20 / 360
@@ -146,7 +144,8 @@ def scheme_run(image, mode, scheme, contrast, index):
            "--contrast", str(contrast), "--source-color-index", str(index),
            "--dry-run", "--json", "hex", "-q"]
     try:
-        report = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        report = subprocess.run(cmd, capture_output=True, text=True,
+                                timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
     if report.returncode != 0:
@@ -162,7 +161,8 @@ def colour_run(hexs, mode, scheme, contrast):
     cmd = ["matugen", "color", "hex", hexs, "-m", mode, "-t", scheme,
            "--contrast", str(contrast), "--dry-run", "--json", "hex", "-q"]
     try:
-        report = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        report = subprocess.run(cmd, capture_output=True, text=True,
+                                timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
     if report.returncode != 0:
@@ -177,7 +177,8 @@ def colour_run(hexs, mode, scheme, contrast):
 def spare_voices(colours, image, mode):
     """Runs for the dominant stops the base does not sing from."""
     scheme, contrast = generator()
-    own = colour_of(colours, "primary") or colour_of(colours, "source_color") or ""
+    own = colour_of(colours, "primary") \
+        or colour_of(colours, "source_color") or ""
     own_hue = hue_of(own)
     own_source = colour_of(colours, "source_color") or ""
     found = []
@@ -398,7 +399,8 @@ def mono_voices(colours, families, mode, scheme, contrast):
         if run is None:
             continue
         hp = hue_of(colour_of(run, "primary") or "")
-        if hp is None or any(hue_gap(hp, t) < MONO_SIBLING_STEP for t in taken):
+        if hp is None or any(hue_gap(hp, t) < MONO_SIBLING_STEP
+                             for t in taken):
             continue
         runs.append(run)
         taken.append(hp)
@@ -499,7 +501,8 @@ def harmonize(data, colours):
 
 def main():
     if len(sys.argv) != 3:
-        print("usage: harmonize-scheme.py <in.json> <out.json>", file=sys.stderr)
+        print("usage: harmonize-scheme.py <in.json> <out.json>",
+              file=sys.stderr)
         return 2
     with open(sys.argv[1]) as f:
         data = json.load(f)
