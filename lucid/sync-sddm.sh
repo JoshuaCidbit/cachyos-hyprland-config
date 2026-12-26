@@ -16,10 +16,13 @@
 #           wears whichever account is picked. a theme installed before
 #           users/ existed has one shared copy, painted by whoever owns it.
 #
-#   generic any other theme. rewrites any key whose value is ALREADY a hex
-#           colour and whose name reads as an accent, a background or a
-#           foreground. the hex check is the safety net: a wallpaper path, a
-#           font name or a number is never touched.
+#   generic any other theme. when its theme.conf is not writable but the
+#           installer left an sddm-<theme>-sync.sh wrapper, renders the wal
+#           template into ~/.cache/wal and runs the wrapper (pixie: theme.conf
+#           and assets/background.jpg). otherwise rewrites any key whose value
+#           is ALREADY a hex colour and whose name reads as an accent, a
+#           background or a foreground. the hex check is the safety net: a
+#           wallpaper path, a font name or a number is never touched.
 #
 # --missing paints only an account the greeter has nothing for yet. the shell
 # runs it at login, so an account shows up as itself without waiting for its
@@ -38,6 +41,7 @@
 #   readonly <path>   the theme exists but is not writable by this user
 #   notheme           sddm is not configured, or its theme has no theme.conf
 #   nopalette         Lucid has not written a palette yet
+#   notemplate        the wal sddm_theme.conf.tpl template is missing
 
 set -euo pipefail
 
@@ -317,11 +321,73 @@ PY
 fi
 
 # ── any other theme ──────────────────────────────────────────────────────────
+c() { jq -r --arg k "$1" '.[$k] // empty' "$PALETTE" 2>/dev/null || true; }
+
+# themes installed by install.sh (pixie) are root-owned. stage what the
+# installed wrapper copies into the theme instead of writing there directly;
+# sudoers only allows that exact wrapper for this user.
+SYNC_BIN="/usr/local/bin/sddm-${THEME}-sync.sh"
+if [[ ! -w "$CONF" && -x "$SYNC_BIN" ]]; then
+    TPL="${HOME}/.config/wal/templates/sddm_theme.conf.tpl"
+    [[ -f "$TPL" ]] || report notemplate
+    [[ -f "$PALETTE" ]] || report nopalette
+    command -v jq &>/dev/null || report nopalette
+
+    ACCENT=$(c primary)
+    BG=$(c surface)
+    FG=$(c on_surface)
+    [[ "$ACCENT" =~ ^#[0-9a-fA-F]{3,8}$ && "$BG" =~ ^#[0-9a-fA-F]{3,8}$ && "$FG" =~ ^#[0-9a-fA-F]{3,8}$ ]] || report nopalette
+
+    ok "ok $THEME"
+
+    WAL_DIR="$HOME/.cache/wal"
+    mkdir -p "$WAL_DIR"
+    TMP=""
+    TMPB=""
+    cleanup_sddm() { rm -f -- "${TMP:-}" "${TMPB:-}"; }
+    trap cleanup_sddm EXIT
+
+    TMP=$(mktemp "$WAL_DIR/.sddm_theme.XXXXXX") || exit 1
+    sed \
+        -e "s/%PRIMARY%/${ACCENT}/g" \
+        -e "s/%ACCENT%/${ACCENT}/g" \
+        -e "s/%BACKGROUND%/${BG}/g" \
+        -e "s/%TEXT%/${FG}/g" \
+        "$TPL" > "$TMP" || exit 1
+    chmod 644 "$TMP"
+    mv -f "$TMP" "$WAL_DIR/sddm_theme.conf"
+    TMP=""
+
+    WALL=$(cat "$HOME/.cache/current_wallpaper" 2>/dev/null || true)
+    if [[ -n "$WALL" && -f "$WALL" ]]; then
+        TMPB=$(mktemp --suffix=.jpg "$WAL_DIR/.sddm_background.XXXXXX") || exit 1
+        IM=$(command -v magick || command -v convert || true)
+        if [[ -n "$IM" ]]; then
+            "$IM" "$WALL" -auto-orient -strip -quality 90 "$TMPB" 2>/dev/null \
+                || cp -f "$WALL" "$TMPB" || true
+        else
+            cp -f "$WALL" "$TMPB" || true
+        fi
+        if [[ -s "$TMPB" ]]; then
+            chmod 644 "$TMPB"
+            mv -f "$TMPB" "$WAL_DIR/sddm_background.jpg"
+        else
+            rm -f "$TMPB"
+        fi
+        TMPB=""
+    fi
+
+    if ! sudo -n "$SYNC_BIN" >/dev/null 2>&1; then
+        echo "sync-sddm: could not install the $THEME theme files" >&2
+        exit 1
+    fi
+    exit 0
+fi
+
 [[ -w "$CONF" ]] || report "readonly $CONF"
 [[ -f "$PALETTE" ]] || report nopalette
 command -v jq &>/dev/null || report nopalette
 
-c() { jq -r --arg k "$1" '.[$k] // empty' "$PALETTE"; }
 ACCENT=$(c primary)
 BG=$(c surface)
 FG=$(c on_surface)
