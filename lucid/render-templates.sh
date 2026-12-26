@@ -138,6 +138,10 @@ trap 'rm -rf "$WORK"' EXIT
 # white and tinted (app-palette.py). the shell's palette stays as it is: Theme.qml
 # does that itself, and twice would be too dark
 SHELL_OUT="$HOME/.cache/quickshell/matugen.json"
+if [[ -x "$HOME/.config/lucid/harmonize-scheme.py" ]] &&
+    "$HOME/.config/lucid/harmonize-scheme.py" "$COLOURS" "$WORK/scheme.json" 2>/dev/null; then
+    COLOURS="$WORK/scheme.json"
+fi
 APPS="$COLOURS"
 if [[ "$MODE" == light ]] &&
     python3 "$HOME/.config/lucid/app-palette.py" --scheme "$COLOURS" > "$WORK/apps.json" 2>/dev/null; then

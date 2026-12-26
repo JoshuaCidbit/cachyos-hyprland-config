@@ -1743,7 +1743,7 @@ Singleton {
         "wallTransCustomPresets": "",
         "themeOrder": "",
         "hiddenThemes": "",
-        "matugenScheme": "scheme-tonal-spot",
+        "matugenScheme": "scheme-fidelity",
         "matugenContrast": 0,
         "matugenSourceImage": "",
         "matugenSourceIndex": 0,
@@ -2538,7 +2538,7 @@ Singleton {
             property string wallTransCustomPresets: ""
             property string themeOrder: ""
             property string hiddenThemes: ""
-            property string matugenScheme: "scheme-tonal-spot"
+            property string matugenScheme: "scheme-fidelity"
             property real matugenContrast: 0
             property string matugenSourceImage: ""
             property int matugenSourceIndex: 0

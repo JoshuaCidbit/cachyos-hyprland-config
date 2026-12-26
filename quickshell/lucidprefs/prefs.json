@@ -181,7 +181,7 @@
     "lockTint": true,
     "lockWidgetOpts": "{\"clock\":{\"style\":\"tiles\"}}",
     "matugenContrast": 0,
-    "matugenScheme": "scheme-tonal-spot",
+    "matugenScheme": "scheme-fidelity",
     "matugenSourceImage": "",
     "matugenSourceIndex": 0,
     "mediaArtist": true,

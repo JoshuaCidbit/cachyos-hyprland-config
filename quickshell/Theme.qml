@@ -120,13 +120,7 @@ Singleton {
     readonly property real _cardSatFloor: root.isLight ? root._containerSatFloor : Math.min(1, Math.max(root._containerSatFloor, root.mHigh.hslSaturation * 1.15))
     readonly property real _containerTone: root.isLight ? 30 : Math.max(30, root.toneOf(root.mHigh) + 2)
     readonly property real _containerInkTone: Math.min(98, Math.max(90, root._containerTone + 45))
-    // tertiary keeps its own identity a step warm of the accent, so the three
-    // container roles are still telling apart without leaving the pinks
-    readonly property real _tertiaryHue: 14
-    // the accent families still fan out for anything drawn as ink or a mark, but
-    // every filled container is one colour: three hues of card on one screen is
-    // what made the badge, the button and the card look unrelated
-    readonly property real _secondaryHue: -20
+    // accent hues come from the palette; filled containers stay one colour
     readonly property real _rampShift: root.surfaceTint <= 0 ? 0 : (root.isLight ? Math.max(0, root.toneOf(root.cLowest) - (100 - root.surfaceTint * root._tintLift)) : -(root.surfaceTint * root._tintLift))
 
     // set by the graphical installer to tint the accent from its screenshots; unset in the shell
@@ -253,9 +247,9 @@ Singleton {
     readonly property color fgPrimary: root.fgAccent
     readonly property color primaryContainer: root.accentContainer
     readonly property color fgPrimaryContainer: root.fgAccentContainer
-    readonly property color secondary: root.containerFill(root.withHue(root.cPrimary, root._secondaryHue), root.toneOf(root.cSecondary))
+    readonly property color secondary: root.containerFill(root.cSecondary, root.toneOf(root.cSecondary))
     readonly property color fgSecondary: root.fgOnFill
-    readonly property color tertiary: root.containerFill(root.withHue(root.cPrimary, root._tertiaryHue), root.isLight ? 42 : 80)
+    readonly property color tertiary: root.containerFill(root.cTertiary, root.isLight ? 42 : 80)
     readonly property color fgTertiary: root.fgOnFill
     // a hairline between siblings on one surface
     readonly property color divider: root.alpha(root.cOutlineVariant, root.isLight ? 0.7 : 0.55)
