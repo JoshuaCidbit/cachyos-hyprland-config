@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+if [[ -n "${FAKE_AWW_LOG:-}" ]]; then
+    printf '%s\n' "$@" >> "$FAKE_AWW_LOG"
+fi
+exit 0

@@ -17,8 +17,12 @@
 # else. set-wallpaper.sh splits the two, so a wallpaper being browsed recolours
 # the shell but leaves the other apps, and the gtk theme bounce that restyles
 # every window, until the browsing stops.
+#
+# exits 0 when the whole palette was applied, 1 on bad input or when part of it
+# could not be written.
 
 set -euo pipefail
+trap 'echo "apply-theme: command failed (line $LINENO): $BASH_COMMAND" >&2' ERR
 
 STAGE=all
 case "${1:-}" in
@@ -27,6 +31,10 @@ case "${1:-}" in
 esac
 
 THEME="${1:?usage: apply-theme.sh [--shell-only|--apps-only] <theme-id> [dark|light]}"
+if (( $# > 2 )); then
+    echo "usage: apply-theme.sh [--shell-only|--apps-only] <theme-id> [dark|light]" >&2
+    exit 1
+fi
 MODE="${2:-$(cat "$HOME/.cache/current_mode" 2>/dev/null || echo dark)}"
 THEME_DIR="$HOME/.config/lucid/themes/$THEME"
 PALETTE="$THEME_DIR/quickshell.json"
@@ -62,16 +70,42 @@ if ! command -v jq &>/dev/null; then
     exit 1
 fi
 
+# every palette value lands inside a config file; reject anything that is not
+# a plain hex colour before it can be written anywhere
+for key in primary on_primary primary_container secondary secondary_container \
+    tertiary error error_container surface on_surface surface_variant \
+    on_surface_variant surface_dim surface_container_low surface_container \
+    surface_container_high surface_container_highest outline outline_variant \
+    shadow inverse_primary tertiary_container surface_bright primary_fixed_dim; do
+    if ! value=$(jq -r --arg k "$key" '.[$k] // empty' "$PALETTE"); then
+        echo "error: could not read $PALETTE" >&2
+        exit 1
+    fi
+    if [[ -n "$value" && ! "$value" =~ ^#[0-9a-fA-F]{3,8}$ ]]; then
+        echo "error: $PALETTE has an invalid colour for $key: $value" >&2
+        exit 1
+    fi
+done
+
 # lucid — the only required output
 if [[ "$STAGE" != apps ]]; then
     mkdir -p "$HOME/.cache/quickshell"
-    cp "$PALETTE" "$HOME/.cache/quickshell/matugen.json"
+    MATUGEN_JSON="$HOME/.cache/quickshell/matugen.json"
+    if ! MATUGEN_TMP=$(mktemp "$HOME/.cache/quickshell/.matugen.XXXXXX") ||
+        ! cp -- "$PALETTE" "$MATUGEN_TMP" ||
+        ! chmod 644 "$MATUGEN_TMP" ||
+        ! mv -f -- "$MATUGEN_TMP" "$MATUGEN_JSON"; then
+        [[ -n "${MATUGEN_TMP:-}" ]] && rm -f -- "$MATUGEN_TMP"
+        echo "error: could not write $MATUGEN_JSON" >&2
+        exit 1
+    fi
 fi
 if [[ "$STAGE" == shell ]]; then
     echo "applied theme '$THEME' to the shell"
     exit 0
 fi
 
+WARNINGS=0
 STARTED=$(date +%s)
 
 # the files written below get a light palette's surfaces as the shell draws them,
@@ -79,8 +113,11 @@ STARTED=$(date +%s)
 # render-templates.sh does the same to them, and so does the login screen
 APP_PALETTE="$PALETTE"
 if [[ "$MODE" == light ]]; then
-    APPS=$(mktemp)
-    trap 'rm -f "$APPS"' EXIT
+    if ! APPS=$(mktemp); then
+        echo "error: could not create a temporary file" >&2
+        exit 1
+    fi
+    trap 'rm -f -- "$APPS"' EXIT
     if python3 "$HOME/.config/lucid/app-palette.py" "$PALETTE" > "$APPS" 2>/dev/null; then
         APP_PALETTE="$APPS"
     else
@@ -88,8 +125,30 @@ if [[ "$MODE" == light ]]; then
     fi
 fi
 
-c() { jq -r --arg k "$1" '.[$k] // empty' "$APP_PALETTE"; }
-strip() { echo "${1#\#}"; }
+c() {
+    local value
+    if ! value=$(jq -r --arg k "$1" '.[$k] // empty' "$APP_PALETTE"); then
+        echo "error: could not read $1 from $APP_PALETTE" >&2
+        exit 1
+    fi
+    printf '%s' "$value"
+}
+strip() { printf '%s' "${1#\#}"; }
+
+# write_file <path>: write stdin to a temp file beside <path>, then rename it
+# over <path>, so readers never see a half-written config
+write_file() {
+    local path="$1" dir tmp
+    dir=$(dirname -- "$path")
+    if ! tmp=$(mktemp "$dir/.$(basename -- "$path").XXXXXX") ||
+        ! cat > "$tmp" ||
+        ! chmod 644 "$tmp" ||
+        ! mv -f -- "$tmp" "$path"; then
+        [[ -n "${tmp:-}" ]] && rm -f -- "$tmp"
+        echo "error: could not write $path" >&2
+        return 1
+    fi
+}
 
 PRIMARY=$(c primary)
 ON_PRIMARY=$(c on_primary)
@@ -119,9 +178,23 @@ TERTIARY_CONTAINER=$(c tertiary_container); TERTIARY_CONTAINER="${TERTIARY_CONTA
 SURFACE_BRIGHT=$(c surface_bright); SURFACE_BRIGHT="${SURFACE_BRIGHT:-$SURFACE_CONTAINER_HIGH}"
 PRIMARY_FIXED_DIM=$(c primary_fixed_dim); PRIMARY_FIXED_DIM="${PRIMARY_FIXED_DIM:-$PRIMARY}"
 
+# every palette value lands inside a config file; reject anything derived
+# above that is not a plain hex colour before it can corrupt a JSON/CSS/ini file
+for name in PRIMARY ON_PRIMARY PRIMARY_CONTAINER SECONDARY SECONDARY_CONTAINER \
+    TERTIARY ERROR ERROR_CONTAINER SURFACE ON_SURFACE SURFACE_VARIANT \
+    ON_SURFACE_VARIANT SURFACE_DIM SURFACE_CONTAINER_LOW SURFACE_CONTAINER \
+    SURFACE_CONTAINER_HIGH SURFACE_CONTAINER_HIGHEST OUTLINE OUTLINE_VARIANT \
+    SHADOW INVERSE_PRIMARY TERTIARY_CONTAINER SURFACE_BRIGHT PRIMARY_FIXED_DIM; do
+    value="${!name}"
+    if [[ -n "$value" && ! "$value" =~ ^#[0-9a-fA-F]{3,8}$ ]]; then
+        echo "error: $PALETTE has an invalid colour for $name: $value" >&2
+        exit 1
+    fi
+done
+
 # kitty — 16 ansi slots over fewer roles, so some slots repeat
 if [[ -d "$HOME/.config/kitty" ]]; then
-    cat > "$HOME/.config/kitty/matugen-colors.conf" <<EOF
+    write_file "$HOME/.config/kitty/matugen-colors.conf" <<EOF
 foreground $ON_SURFACE
 background $SURFACE
 selection_foreground $ON_SURFACE
@@ -157,7 +230,7 @@ fi
 # colour: Sleek reads color.ini, hex without the leading #
 SLEEK_DIR="$HOME/.config/spicetify/Themes/Sleek"
 if [[ -d "$SLEEK_DIR" ]]; then
-    cat > "$SLEEK_DIR/color.ini" <<EOF
+    write_file "$SLEEK_DIR/color.ini" <<EOF
 [matugen]
 text                = $(strip "$ON_SURFACE")
 subtext             = $(strip "$ON_SURFACE_VARIANT")
@@ -181,7 +254,7 @@ fi
 # vscodium — the matugen theme extension hashes the raw list to spot a change
 # and reads it without a fallback, so it has to be written alongside the json
 mkdir -p "$HOME/.cache/matugen"
-cat > "$HOME/.cache/matugen/vscode-colors" <<EOF
+write_file "$HOME/.cache/matugen/vscode-colors" <<EOF
 $SURFACE
 $ERROR
 $PRIMARY
@@ -199,7 +272,7 @@ $INVERSE_PRIMARY
 $OUTLINE_VARIANT
 $ON_SURFACE_VARIANT
 EOF
-cat > "$HOME/.cache/matugen/vscode-colors.json" <<EOF
+write_file "$HOME/.cache/matugen/vscode-colors.json" <<EOF
 {
   "workbench.colorCustomizations": {
     "editor.background": "$SURFACE",
@@ -218,7 +291,7 @@ EOF
 
 # discord — vesktop watches its theme files and reloads them live
 if [[ -d "$HOME/.config/vesktop/themes" ]]; then
-    cat > "$HOME/.config/vesktop/themes/midnight-discord.css" <<EOF
+    write_file "$HOME/.config/vesktop/themes/midnight-discord.css" <<EOF
 /**
  * @name midnight
  * @description A dark, rounded discord theme.
@@ -301,7 +374,7 @@ fi
 # gtk — only where the app already has a config dir
 for gtkdir in "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"; do
     [[ -d "$gtkdir" ]] || continue
-    cat > "$gtkdir/colors.css" <<EOF
+    write_file "$gtkdir/colors.css" <<EOF
 @define-color accent_color $PRIMARY;
 @define-color accent_fg_color $ON_PRIMARY;
 @define-color accent_bg_color $PRIMARY;
@@ -333,7 +406,10 @@ if SCHEME=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null);
 fi
 
 # starship — only its palette table is repainted, the prompt stays the user's
-"$HOME/.config/lucid/sync-starship.sh" "$APP_PALETTE" || echo "warning: could not repaint starship" >&2
+if ! "$HOME/.config/lucid/sync-starship.sh" "$APP_PALETTE"; then
+    echo "warning: could not repaint starship" >&2
+    WARNINGS=1
+fi
 
 # every other app with a matugen template. matugen only renders its templates
 # from a wallpaper, so here they get this theme's colours instead: a scheme
@@ -344,13 +420,22 @@ fi
 # wallpaper. templates for a file this script writes above are skipped — it
 # has its own writer, and starship's template would replace the whole prompt
 # where this script only swaps the palette.
-render_templates() {
+render_templates() (
     local renderer="$HOME/.config/lucid/render-templates.sh"
     command -v matugen &>/dev/null && [[ -x "$renderer" && -n "$PRIMARY" ]] || return 0
 
-    local work
-    work=$(mktemp -d)
-    printf '[config]\n\n[templates]\n' > "$work/empty.toml"
+    local work status=0
+    if ! work=$(mktemp -d); then
+        echo "warning: could not create a temporary directory for the matugen templates" >&2
+        return 1
+    fi
+    trap '[[ -n "${work:-}" ]] && rm -rf -- "$work"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    if ! printf '[config]\n\n[templates]\n' > "$work/empty.toml"; then
+        echo "warning: could not prepare the matugen template colours" >&2
+        return 1
+    fi
     if matugen -c "$work/empty.toml" color hex "$PRIMARY" -m "$MODE" --dry-run --json hex -q \
             > "$work/scheme.json" 2>/dev/null &&
         jq --slurpfile p "$PALETTE" --arg mode "$MODE" \
@@ -375,17 +460,23 @@ render_templates() {
             skip_args+=(--skip "$HOME/.cache/wal/colors.json")
         fi
         "$renderer" "$work/colours.json" "$MODE" "$THEME" \
-            "${skip_args[@]}" || true
+            "${skip_args[@]}" || status=$?
+        if (( status != 0 )); then
+            echo "warning: render-templates.sh exited $status for theme '$THEME'" >&2
+        fi
     else
         echo "warning: could not build the colours for the matugen templates" >&2
+        status=1
     fi
-    rm -rf "$work"
-}
+    (( status == 0 )) || return 1
+)
 # Static themes must not rewrite the matugen templates (those belong to the
 # wallpaper/matugen pipeline); keep this opt-in, while pywal still mirrors its
 # palette through them.
 if [[ "$THEME" == "pywal" || "${APPLY_THEME_RENDER_TEMPLATES:-0}" == "1" ]]; then
-    render_templates || true
+    if ! render_templates; then
+        WARNINGS=1
+    fi
 fi
 
 # steam — an older setup gave millennium's material theme a matugen config of its
@@ -394,9 +485,16 @@ fi
 # colours built from the accent alone
 STEAM_CFG="$HOME/.config/matugen-steam/config.toml"
 if command -v matugen &>/dev/null && [[ -f "$STEAM_CFG" ]]; then
-    STEAM_OUT=$(sed -n "s/^[[:space:]]*output_path[[:space:]]*=[[:space:]]*['\"]\([^'\"]*\)['\"].*/\1/p" "$STEAM_CFG" | head -n1)
+    if ! STEAM_OUT=$(sed -n "s/^[[:space:]]*output_path[[:space:]]*=[[:space:]]*['\"]\([^'\"]*\)['\"].*/\1/p" "$STEAM_CFG"); then
+        echo "warning: could not read the steam template config" >&2
+        WARNINGS=1
+        STEAM_OUT=""
+    fi
+    STEAM_OUT="${STEAM_OUT%%$'\n'*}"
     STEAM_OUT="${STEAM_OUT/#\~/$HOME}"
-    if ! jq -e --arg o "$STEAM_OUT" --argjson since "$STARTED" \
+    if [[ -z "$STEAM_OUT" ]]; then
+        :
+    elif ! jq -e --arg o "$STEAM_OUT" --argjson since "$STARTED" \
             '.time >= $since and any(.templates[]; .output == $o and .state == "ok")' \
             "$HOME/.cache/lucid/templates.json" &>/dev/null; then
         matugen -c "$STEAM_CFG" color hex "$PRIMARY" -m "$MODE" &>/dev/null &
@@ -405,6 +503,13 @@ fi
 
 # sddm — the login screen cannot read a per-user palette, so paint the theme.
 # a no-op unless the theme file is writable by whoever is applying.
-"$HOME/.config/lucid/sync-sddm.sh" "$PALETTE" 2>/dev/null || true
+if ! "$HOME/.config/lucid/sync-sddm.sh" "$PALETTE"; then
+    echo "warning: could not update the login screen" >&2
+    WARNINGS=1
+fi
 
+if (( WARNINGS )); then
+    echo "error: theme '$THEME' applied with errors" >&2
+    exit 1
+fi
 echo "applied theme '$THEME'"

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Force colors.sh's _apply_sddm to exercise the cp fallback.
+exit 1

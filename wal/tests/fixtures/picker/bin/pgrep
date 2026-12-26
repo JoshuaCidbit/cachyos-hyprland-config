@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Tests: consider the daemon already running; never print pids.
+exit 0

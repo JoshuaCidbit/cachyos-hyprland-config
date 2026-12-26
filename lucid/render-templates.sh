@@ -98,10 +98,19 @@ CFG_DIR="$(dirname "$CFG")"
 STATE_DIR="$HOME/.cache/lucid"
 STATE="$STATE_DIR/templates.json"
 KEPT="$STATE_DIR/colours.json"
-mkdir -p "$STATE_DIR"
+if ! mkdir -p "$STATE_DIR"; then
+    echo "error: could not create $STATE_DIR" >&2
+    exit 1
+fi
 
-exec 9> "$STATE_DIR/templates.lock"
-flock 9
+if ! exec 9> "$STATE_DIR/templates.lock"; then
+    echo "error: could not open $STATE_DIR/templates.lock" >&2
+    exit 1
+fi
+if ! flock -w 300 9; then
+    echo "error: could not lock $STATE_DIR/templates.lock" >&2
+    exit 1
+fi
 
 if (( AGAIN )); then
     # the colours, mode, source and skips of the last change
@@ -110,8 +119,12 @@ if (( AGAIN )); then
         exit 1
     fi
     COLOURS="$KEPT"
-    MODE=$(jq -r '.mode // "dark"' "$STATE")
-    SOURCE=$(jq -r '.source // ""' "$STATE")
+    if ! MODE=$(jq -r '.mode // "dark"' "$STATE") ||
+        ! SOURCE=$(jq -r '.source // ""' "$STATE") ||
+        ! jq -e '(.skip // []) | type == "array"' "$STATE" >/dev/null 2>&1; then
+        echo "error: could not read $STATE" >&2
+        exit 1
+    fi
     mapfile -t SKIP < <(jq -r '.skip // [] | .[]' "$STATE")
 fi
 
@@ -123,16 +136,35 @@ if [[ ! -f "$COLOURS" ]]; then
     echo "error: no colours at $COLOURS" >&2
     exit 1
 fi
+WORK=""
+one=""
+cleanup() {
+    [[ -n "$one" ]] && rm -f -- "$one"
+    rm -f -- "$KEPT.tmp" "$STATE.tmp"
+    [[ -n "$WORK" ]] && rm -rf -- "$WORK"
+    return 0
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 if (( ! AGAIN )) && [[ -z "$ONLY_OUTPUT" ]]; then
-    cp "$COLOURS" "$KEPT.tmp" && mv "$KEPT.tmp" "$KEPT"
+    if ! { cp -- "$COLOURS" "$KEPT.tmp" && mv -f -- "$KEPT.tmp" "$KEPT"; }; then
+        echo "error: could not save colours to $KEPT" >&2
+        exit 1
+    fi
     COLOURS="$KEPT"
 fi
 
-WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
-: > "$WORK/common"
-: > "$WORK/list"
-: > "$WORK/results"
+if ! WORK=$(mktemp -d); then
+    WORK=""
+    echo "error: could not create a temporary directory" >&2
+    exit 1
+fi
+if ! { : > "$WORK/common" && : > "$WORK/list" && : > "$WORK/results"; }; then
+    echo "error: could not prepare temporary files in $WORK" >&2
+    exit 1
+fi
 
 # a light palette reaches the apps with the shell's own surfaces, walked off
 # white and tinted (app-palette.py). the shell's palette stays as it is: Theme.qml
@@ -151,8 +183,11 @@ fi
 # split the config into what every template shares and one file per template;
 # [templates.x.y] belongs to x. the list gets index, name, input and output,
 # split by \037: a tab is whitespace to read, so an empty field would vanish
-if [[ -f "$CFG" ]]; then
-    awk -v dir="$WORK" '
+if [[ ! -f "$CFG" ]]; then
+    echo "error: no matugen config at $CFG" >&2
+    exit 1
+fi
+if ! awk -v dir="$WORK" '
         function value(line,    v, q) {
             v = line
             sub(/^[^=]*=[ \t]*/, "", v)
@@ -187,11 +222,16 @@ if [[ -f "$CFG" ]]; then
             for (i = 1; i <= n; i++)
                 printf "%d\037%s\037%s\037%s\n", i, names[i], input[i], output[i] > (dir "/list")
         }
-    ' "$CFG"
+    ' "$CFG"; then
+    echo "error: could not read templates from $CFG" >&2
+    exit 1
 fi
 if ! grep -q '^[[:space:]]*\[config\]' "$WORK/common"; then
-    { printf '[config]\n'; cat "$WORK/common"; } > "$WORK/common.new"
-    mv "$WORK/common.new" "$WORK/common"
+    if ! { printf '[config]\n'; cat "$WORK/common"; } > "$WORK/common.new" ||
+        ! mv -- "$WORK/common.new" "$WORK/common"; then
+        echo "error: could not prepare the matugen config" >&2
+        exit 1
+    fi
 fi
 
 # a path as matugen reads it: ~ is home, anything relative hangs off the config
@@ -232,9 +272,12 @@ while IFS=$'\037' read -r i name input output; do
     elif [[ ! -f "$in" ]]; then
         state=failed
         error="no template at $in"
+    elif ! one=$(mktemp "$CFG_DIR/.lucid-template-XXXXXX.toml"); then
+        one=""
+        state=failed
+        error="could not create a temporary config in $CFG_DIR"
     else
         # beside the real config, so relative paths in it resolve the same
-        one=$(mktemp "$CFG_DIR/.lucid-template-XXXXXX.toml")
         src="$APPS"
         [[ "$out" == "$SHELL_OUT" ]] && src="$COLOURS"
         if [[ "$out" == "$SHELL_OUT" && -n "$SHELL_TO" ]]; then
@@ -250,14 +293,22 @@ while IFS=$'\037' read -r i name input output; do
             state=failed
             error=$(explain <<< "$report")
         fi
-        rm -f "$one"
+        rm -f -- "$one"
+        one=""
     fi
     [[ "$state" == failed ]] && FAILED+=("$name")
-    printf '%s\t%s\t%s\t%s\n' "$name" "$out" "$state" "$error" >> "$WORK/results"
+    if ! printf '%s\t%s\t%s\t%s\n' "$name" "$out" "$state" "$error" >> "$WORK/results"; then
+        echo "error: could not record the template results" >&2
+        exit 1
+    fi
 done < "$WORK/list"
 
 # a quick render of one file: the full one after it keeps the books
 if [[ -n "$ONLY_OUTPUT" ]]; then
+    if [[ ! -s "$WORK/results" ]]; then
+        echo "error: no template writes $ONLY_OUTPUT" >&2
+        exit 1
+    fi
     (( ${#FAILED[@]} )) && exit 2
     exit 0
 fi
@@ -267,23 +318,32 @@ if [[ -n "$ONLY" && ! -s "$WORK/results" ]]; then
     exit 1
 fi
 
-jq -R -s '[split("\n")[] | select(length > 0) | split("\t")
+if ! jq -R -s '[split("\n")[] | select(length > 0) | split("\t")
            | {name: .[0], output: .[1], state: .[2], error: (.[3] // "")}]' \
-    "$WORK/results" > "$WORK/results.json"
+    "$WORK/results" > "$WORK/results.json"; then
+    echo "error: could not build the template results" >&2
+    exit 1
+fi
 if [[ -n "$ONLY" ]]; then
     # one template again: its entry changes, the rest of the record stays
-    jq --slurpfile new "$WORK/results.json" '
+    if ! { jq --slurpfile new "$WORK/results.json" '
         $new[0][0] as $e
         | .templates = (if any(.templates[]; .name == $e.name)
                         then [.templates[] | if .name == $e.name then $e else . end]
                         else .templates + [$e] end)' \
-        "$STATE" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+        "$STATE" > "$STATE.tmp" && mv -f -- "$STATE.tmp" "$STATE"; }; then
+        echo "error: could not save $STATE" >&2
+        exit 1
+    fi
 else
-    jq -n --slurpfile t "$WORK/results.json" --arg source "$SOURCE" --arg mode "$MODE" \
+    if ! { jq -n --slurpfile t "$WORK/results.json" --arg source "$SOURCE" --arg mode "$MODE" \
         --argjson time "$(date +%s)" \
         --argjson skip "$(printf '%s\n' "${SKIP[@]}" | jq -R -s 'split("\n") | map(select(length > 0))')" '
         {time: $time, source: $source, mode: $mode, skip: $skip, templates: $t[0]}' \
-        > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+        > "$STATE.tmp" && mv -f -- "$STATE.tmp" "$STATE"; }; then
+        echo "error: could not save $STATE" >&2
+        exit 1
+    fi
 fi
 
 # in turn with the pointer's setcursors, which are recolouring it right now: a

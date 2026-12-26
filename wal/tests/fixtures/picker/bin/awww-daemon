@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+if [[ -n "${FAKE_DAEMON_LOG:-}" ]]; then
+    printf '%s\n' "$@" >> "$FAKE_DAEMON_LOG"
+fi
+exit 0

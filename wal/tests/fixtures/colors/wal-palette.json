@@ -1,0 +1,24 @@
+{
+  "special": {
+    "background": "#101010",
+    "foreground": "#f0f0f0"
+  },
+  "colors": {
+    "color0": "#202020",
+    "color1": "#a01010",
+    "color2": "#20a010",
+    "color3": "#1010a0",
+    "color4": "#a0a010",
+    "color5": "#a010a0",
+    "color6": "#10a0a0",
+    "color7": "#d0d0d0",
+    "color8": "#808080",
+    "color9": "#ff2020",
+    "color10": "#20ff20",
+    "color11": "#2020ff",
+    "color12": "#ffff20",
+    "color13": "#ff20ff",
+    "color14": "#20ffff",
+    "color15": "#ffffff"
+  }
+}

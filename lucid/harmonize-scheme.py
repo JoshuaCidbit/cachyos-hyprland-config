@@ -18,7 +18,22 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from copy import deepcopy
+from typing import Any, TypedDict, cast
+
+Colours = dict[str, dict[str, Any]]
+
+
+class Family(TypedDict):
+    """One contiguous hue family found by scanning the wallpaper."""
+
+    area: float
+    pixels: float
+    chroma: float
+    seed: str
+    hue: float | None
+
 
 HOME = os.path.expanduser("~")
 
@@ -87,20 +102,27 @@ MONO_VARIANTS = {
 SEED_CAP = 10
 
 
-def parts(hexs):
+def parts(hexs: str) -> tuple[float, float, float]:
+    """Parse '#rgb' or '#rrggbb' into a 0..1 RGB float triple."""
     h = hexs.strip().lstrip("#")
     if len(h) == 3:
         h = "".join(ch * 2 for ch in h)
-    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return (
+        int(h[0:2], 16) / 255,
+        int(h[2:4], 16) / 255,
+        int(h[4:6], 16) / 255,
+    )
 
 
-def chroma(hexs):
+def chroma(hexs: str) -> float:
+    """Return HSV-style chroma ``(max - min) / max`` in 0..1."""
     r, g, b = parts(hexs)
     top = max(r, g, b)
     return 0.0 if top <= 0 else (top - min(r, g, b)) / top
 
 
-def hue_of(hexs):
+def hue_of(hexs: str) -> float | None:
+    """Return hue as a 0..1 fraction, or None for near-grey colours."""
     r, g, b = parts(hexs)
     if max(r, g, b) - min(r, g, b) <= HUE_FLOOR:
         return None
@@ -108,23 +130,26 @@ def hue_of(hexs):
     return None if h < 0 else h % 1.0
 
 
-def hue_gap(a, b):
+def hue_gap(a: float, b: float) -> float:
+    """Shortest circular distance between two 0..1 hue fractions."""
     d = abs(a - b) % 1.0
     return 1.0 - d if d > 0.5 else d
 
 
-def colour_of(colours, role):
+def colour_of(colours: Colours, role: str) -> str | None:
+    """Return the default colour string for a role, if present."""
     c = (colours.get(role) or {}).get("default", {}).get("color")
     return c if isinstance(c, str) else None
 
 
-def generator():
+def generator() -> tuple[str, float]:
+    """Resolve the matugen scheme and contrast from the env or saved prefs."""
     scheme = os.environ.get("LUCID_MATUGEN_SCHEME", "")
     contrast = os.environ.get("LUCID_MATUGEN_CONTRAST", "")
     if scheme not in SCHEMES or contrast == "":
         try:
             with open(f"{HOME}/.config/quickshell/lucidprefs/prefs.json") as f:
-                prefs = json.load(f)
+                prefs: dict[str, Any] = json.load(f)
         except (OSError, ValueError):
             prefs = {}
         if scheme not in SCHEMES:
@@ -133,13 +158,15 @@ def generator():
         if contrast == "":
             contrast = prefs.get("matugenContrast", 0)
     try:
-        contrast = min(1.0, max(-1.0, float(contrast)))
+        contrast_value: float = min(1.0, max(-1.0, float(contrast)))
     except (TypeError, ValueError):
-        contrast = 0
-    return scheme, contrast
+        contrast_value = 0
+    return scheme, contrast_value
 
 
-def scheme_run(image, mode, scheme, contrast, index):
+def scheme_run(image: str, mode: str, scheme: str, contrast: float,
+               index: int) -> Colours | None:
+    """Run matugen for one wallpaper seed index and return its colours."""
     cmd = ["matugen", "image", image, "-m", mode, "-t", scheme,
            "--contrast", str(contrast), "--source-color-index", str(index),
            "--dry-run", "--json", "hex", "-q"]
@@ -151,13 +178,14 @@ def scheme_run(image, mode, scheme, contrast, index):
     if report.returncode != 0:
         return None
     try:
-        colours = json.loads(report.stdout).get("colors") or {}
+        colours: Colours = json.loads(report.stdout).get("colors") or {}
     except ValueError:
         return None
     return colours if colour_of(colours, "primary") else None
 
 
-def colour_run(hexs, mode, scheme, contrast):
+def colour_run(hexs: str, mode: str, scheme: str, contrast: float) -> Colours | None:
+    """Run matugen for a source hex colour and return its colours."""
     cmd = ["matugen", "color", "hex", hexs, "-m", mode, "-t", scheme,
            "--contrast", str(contrast), "--dry-run", "--json", "hex", "-q"]
     try:
@@ -168,20 +196,20 @@ def colour_run(hexs, mode, scheme, contrast):
     if report.returncode != 0:
         return None
     try:
-        colours = json.loads(report.stdout).get("colors") or {}
+        colours: Colours = json.loads(report.stdout).get("colors") or {}
     except ValueError:
         return None
     return colours if colour_of(colours, "primary") else None
 
 
-def spare_voices(colours, image, mode):
+def spare_voices(colours: Colours, image: str, mode: str) -> list[Colours]:
     """Runs for the dominant stops the base does not sing from."""
     scheme, contrast = generator()
     own = colour_of(colours, "primary") \
         or colour_of(colours, "source_color") or ""
     own_hue = hue_of(own)
     own_source = colour_of(colours, "source_color") or ""
-    found = []
+    found: list[tuple[float, float, Colours]] = []
     for index in range(4):
         run = scheme_run(image, mode, scheme, contrast, index)
         if run is None:
@@ -197,7 +225,7 @@ def spare_voices(colours, image, mode):
             continue
         found.append((c, h, run))
     found.sort(key=lambda item: item[0], reverse=True)
-    chosen = []
+    chosen: list[tuple[float, float, Colours]] = []
     for c, h, run in found:
         if any(hue_gap(h, other) < HUE_STEP for _c, other, _r in chosen):
             continue
@@ -207,7 +235,7 @@ def spare_voices(colours, image, mode):
     return [run for _c, _h, run in chosen]
 
 
-def read_pixels(image):
+def read_pixels(image: str) -> bytes | None:
     """The picture, small, as raw rgb triplets, or None when unreadable."""
     reader = shutil.which("magick") or shutil.which("convert")
     if not reader:
@@ -223,7 +251,7 @@ def read_pixels(image):
     return report.stdout
 
 
-def scan_families(image):
+def scan_families(image: str) -> list[Family]:
     """The picture's colour families: runs of neighbouring hues that carry
     real chroma.
 
@@ -239,9 +267,9 @@ def scan_families(image):
         return []
     n = 36
     seen = len(raw) // 3
-    buckets = [[0.0, 0.0, 0.0, 0.0, 0.0] for _ in range(n)]
+    buckets: list[list[float]] = [[0.0, 0.0, 0.0, 0.0, 0.0] for _ in range(n)]
     for i in range(0, len(raw) - 2, 3):
-        r, g, b = (raw[i + k] / 255 for k in range(3))
+        r, g, b = (raw[i] / 255, raw[i + 1] / 255, raw[i + 2] / 255)
         top, low = max(r, g, b), min(r, g, b)
         chroma = top - low
         if chroma < FAMILY_CHROMA or top < FAMILY_VALUE:
@@ -262,18 +290,18 @@ def scan_families(image):
     if not all(e[0] for e in buckets):
         while buckets[start % n][0]:
             start += 1
-    runs = []
+    runs: list[list[int]] = []
     i = 0
     while i < n:
         if not buckets[(start + i) % n][0]:
             i += 1
             continue
-        run = []
+        run: list[int] = []
         while i < n and buckets[(start + i) % n][0]:
             run.append((start + i) % n)
             i += 1
         runs.append(run)
-    families = []
+    families: list[Family] = []
     stack = runs
     while stack:
         run = stack.pop()
@@ -303,22 +331,26 @@ def scan_families(image):
     return families[:FAMILY_CAP]
 
 
-def ranked_families(families, own_hue):
+def ranked_families(families: Sequence[Family],
+                    own_hue: float | None) -> list[Family]:
     """Families ranked as promotion candidates: how coloured it is, how far
     its hue sits from the one the base sings in and - because a colour the
     picture spends few pixels on is the tell of the detail that matters - a
     bonus for scarcity."""
-    def score(f):
-        novelty = 1.0 if own_hue is None else hue_gap(f["hue"], own_hue) / 0.5
+    def score(f: Family) -> float:
+        """Score one family for promotion as an accent."""
+        novelty = 1.0 if own_hue is None else hue_gap(cast(float, f["hue"]), own_hue) / 0.5
         scarce = min(1.0, 0.02 / max(f["area"], 1e-6))
         return f["chroma"] * novelty * (0.35 + 0.65 * scarce)
     return sorted(families, key=score, reverse=True)[:SEED_CAP]
 
 
-def voice_runs(candidates, mode, scheme, contrast, taken, step, need):
+def voice_runs(candidates: Sequence[Family], mode: str, scheme: str,
+               contrast: float, taken: list[float], step: float,
+               need: int) -> list[Colours]:
     """Matugen runs for the strongest candidates whose hue parts from every
     taken one, and from each other, by at least step."""
-    runs = []
+    runs: list[Colours] = []
     for fam in candidates:
         if len(runs) == need:
             break
@@ -336,7 +368,7 @@ def voice_runs(candidates, mode, scheme, contrast, taken, step, need):
     return runs
 
 
-def rotate_hex(hexs, degrees):
+def rotate_hex(hexs: str, degrees: float) -> str:
     """The same colour with its hue turned by degrees."""
     r, g, b = parts(hexs)
     h, l, s = colorsys.rgb_to_hls(r, g, b)
@@ -345,13 +377,15 @@ def rotate_hex(hexs, degrees):
     return "#{:02x}{:02x}{:02x}".format(*(round(x * 255) for x in (r, g, b)))
 
 
-def apply_run(colours, run, roles):
+def apply_run(colours: Colours, run: Colours, roles: Sequence[str]) -> None:
+    """Copy a matugen run's source roles into the destination role family."""
     for dst, src in zip(roles, SOURCE_ROLES):
         if src in run:
             colours[dst] = deepcopy(run[src])
 
 
-def mono_voices(colours, families, mode, scheme, contrast):
+def mono_voices(colours: Colours, families: list[Family], mode: str,
+                scheme: str, contrast: float) -> None:
     """Accents for a picture that is one family of colour.
 
     The base keeps the family's most common colour as its accent. Real
@@ -381,18 +415,18 @@ def mono_voices(colours, families, mode, scheme, contrast):
             own = colour_of(lead_run, "source_color") or own
             own_hue = hue_of(own) or own_hue
 
-    runs = []
+    runs: list[Colours] = []
     taken = [own_hue]
     others = sorted(
         (f for f in families
          if f is not lead and f["hue"] is not None
          and f["area"] >= MONO_SIBLING_AREA
-         and hue_gap(f["hue"], own_hue) >= MONO_SIBLING_STEP),
+         and hue_gap(cast(float, f["hue"]), own_hue) >= MONO_SIBLING_STEP),
         key=lambda f: f["chroma"] * f["area"], reverse=True)
     for fam in others:
         if len(runs) == 2:
             break
-        delta = (fam["hue"] - own_hue) % 1.0
+        delta = (cast(float, fam["hue"]) - own_hue) % 1.0
         if delta > 0.5:
             delta -= 1.0
         run = colour_run(rotate_hex(own, delta * 360), mode, scheme, contrast)
@@ -427,7 +461,8 @@ def mono_voices(colours, families, mode, scheme, contrast):
             apply_run(colours, runs[1], SECONDARY_ROLES)
 
 
-def harmonize(data, colours):
+def harmonize(data: dict[str, Any], colours: Colours) -> None:
+    """Rewrite matugen's accent role families in place using the wallpaper."""
     mode = data.get("mode")
     if mode not in ("dark", "light"):
         mode = "dark" if data.get("is_dark_mode", True) else "light"
@@ -485,8 +520,8 @@ def harmonize(data, colours):
         # one family owns the picture - all fire, all rust, all night-blue
         mono_voices(colours, families, mode, scheme, contrast)
         return
-    taken = [own_hue] + [hue_of(colour_of(r, "primary") or "") for r in runs]
-    taken = [t for t in taken if t is not None]
+    taken_raw = [own_hue] + [hue_of(colour_of(r, "primary") or "") for r in runs]
+    taken = [t for t in taken_raw if t is not None]
     if len(runs) < 2 and families:
         runs += voice_runs(ranked_families(families, own_hue), mode, scheme,
                            contrast, taken, HUE_STEP, 2 - len(runs))
@@ -499,13 +534,14 @@ def harmonize(data, colours):
     # it rather than inventing a hue of our own
 
 
-def main():
+def main() -> int:
+    """CLI entry point: harmonize ``<in.json>`` into ``<out.json>``."""
     if len(sys.argv) != 3:
         print("usage: harmonize-scheme.py <in.json> <out.json>",
               file=sys.stderr)
         return 2
     with open(sys.argv[1]) as f:
-        data = json.load(f)
+        data: dict[str, Any] = json.load(f)
     if os.environ.get("LUCID_HARMONIZE", "1") != "0":
         harmonize(data, data.get("colors") or {})
     with open(sys.argv[2], "w") as f:

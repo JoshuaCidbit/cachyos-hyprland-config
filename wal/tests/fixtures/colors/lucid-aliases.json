@@ -1,0 +1,9 @@
+{
+  "background": "#111213",
+  "surface_container_low": "#212223",
+  "foreground": "#e1e2e3",
+  "primary": "#3142f3",
+  "on_primary": "#f1f2f4",
+  "outline": "#717273",
+  "error": "#nothex"
+}

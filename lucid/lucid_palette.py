@@ -12,53 +12,112 @@ import colorsys
 import json
 import os
 import re
+from collections.abc import Callable, Sequence
+from typing import TypedDict
+
+RGB = tuple[float, float, float]
+Palette = dict[str, str]
+
+
+class PaletteHints(TypedDict, total=False):
+    """Optional role hints supplied by a caller.
+
+    A base16 or imported scheme names which accent is red, so the builder does
+    not have to rank colours to guess it. Surface rungs may also be supplied
+    explicitly.
+    """
+
+    primary: str
+    secondary: str
+    tertiary: str
+    error: str
+    surfaces: dict[str, str]
+
+
+class ThemeMeta(TypedDict):
+    """Metadata written alongside a saved theme's palette files."""
+
+    id: str
+    name: str
+    desc: str
+    swatchBg: str
+    swatchAccent: str
+    source: str
+    detected: str
+    user: bool
+
+
+class LucidPaletteFile(TypedDict):
+    """Contents of a palette exported by Settings -> Palettes -> Export."""
+
+    name: str
+    mode: str
+    palette: Palette
 
 
 # ---- tone engine ----
-def _lin(c):
+def _lin(c: float) -> float:
+    """Convert one sRGB-encoded channel in 0..1 to linear light."""
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def _gam(c):
+def _gam(c: float) -> float:
+    """Convert one linear-light channel to gamma-encoded sRGB in 0..1."""
     c = max(0.0, min(1.0, c))
     v = c * 12.92 if c <= 0.0031308 else 1.055 * (c ** (1 / 2.4)) - 0.055
     return max(0.0, min(1.0, v))
 
 
-def P(h):
+def P(h: str) -> RGB:
     """'#rrggbb' (or 'rrggbb', or '#rgb') -> 0-1 float triple."""
     h = h.strip().lstrip('#')
     if len(h) == 3:
         h = ''.join(ch * 2 for ch in h)
     h = h[:6]
-    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return (
+        int(h[0:2], 16) / 255,
+        int(h[2:4], 16) / 255,
+        int(h[4:6], 16) / 255,
+    )
 
 
-def hx(c):
+def hx(c: str | RGB) -> str:
+    """Convert a hex string or a 0..1 float triple to '#rrggbb'."""
     if isinstance(c, str):
         c = P(c)
     return '#' + ''.join(f'{round(x * 255):02x}' for x in c)
 
 
-def _y(c):
+def _y(c: RGB) -> float:
+    """Relative luminance of a 0..1 gamma-encoded RGB triple."""
     return 0.2126 * _lin(c[0]) + 0.7152 * _lin(c[1]) + 0.0722 * _lin(c[2])
 
 
-def tone(c):
+def tone(c: str | RGB) -> float:
+    """Return CIE L* (M3 tone, 0..100) for a colour."""
     if isinstance(c, str):
         c = P(c)
     y = _y(c)
     return y * 903.2963 if y <= 0.008856 else 116 * (y ** (1 / 3)) - 16
 
 
-def _y_at(t):
+def _y_at(t: float) -> float:
+    """Relative luminance corresponding to CIE L* tone ``t``."""
     return t / 903.2963 if t <= 8 else ((t + 16) / 116) ** 3
 
 
-def at_tone(c, t):
+def at_tone(c: str | RGB, t: float) -> RGB:
     """Re-tone a colour to an exact M3 tone, holding its hue. Scaling in
     linear light is what preserves the hue; the same scale on gamma-encoded
-    channels would drag it."""
+    channels would drag it.
+
+    Args:
+        c: Colour as a hex string or 0..1 RGB triple.
+        t: Target CIE L* tone, clamped to 0..100.
+
+    Returns:
+        The re-toned colour as a 0..1 gamma-encoded RGB triple.
+    """
     if isinstance(c, str):
         c = P(c)
     target = _y_at(max(0, min(100, t)))
@@ -75,21 +134,25 @@ def at_tone(c, t):
         yb = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
         w = 0 if yb >= 1 else max(0, min(1, (target - yb) / (1 - yb)))
         l = [x + (1 - x) * w for x in l]
-    return tuple(_gam(x) for x in l)
+    return (_gam(l[0]), _gam(l[1]), _gam(l[2]))
 
 
-def hue_sat(c):
+def hue_sat(c: str | RGB) -> tuple[float, float]:
+    """Return ``(hue degrees, HLS saturation)`` for a colour."""
     h, _, s = colorsys.rgb_to_hls(*(P(c) if isinstance(c, str) else c))
     return h * 360, s
 
 
-def hue_gap(a, b):
+def hue_gap(a: str | RGB, b: str | RGB) -> float:
+    """Shortest angular distance in degrees between two colours' hues."""
     d = abs(hue_sat(a)[0] - hue_sat(b)[0]) % 360
     return min(d, 360 - d)
 
 
-def build_palette(bg, fg, accents, hints=None, reserve_red_for_error=False,
-                  mode='dark'):
+def build_palette(bg: str, fg: str, accents: Sequence[str],
+                  hints: PaletteHints | None = None,
+                  reserve_red_for_error: bool = False,
+                  mode: str = 'dark') -> Palette:
     """bg/fg/accents (hex strings) -> the 36-role dict Theme.qml reads.
 
     `hints` names roles the caller already knows - a base16 scheme says which
@@ -122,12 +185,13 @@ def build_palette(bg, fg, accents, hints=None, reserve_red_for_error=False,
     _sats = sorted(hue_sat(c)[1] for c in ranked)
     BASE_SAT = max(0.30, min(0.70, _sats[len(_sats) // 2] if _sats else 0.4))
 
-    def synth(deg, t):
+    def synth(deg: float, t: float) -> str:
+        """Create a synthetic hue at tone ``t`` using the base saturation."""
         return hx(at_tone(colorsys.hls_to_rgb(deg / 360, 0.55, BASE_SAT), t))
 
-    used = []
+    used: list[str] = []
 
-    def take(pred, fallback):
+    def take(pred: Callable[[str], bool], fallback: str) -> str:
         """Best remaining candidate matching pred that is not already doing
         another job. A desaturated source gives near-identical slots, and
         without this the same colour landed on both primary and error - an
@@ -137,7 +201,8 @@ def build_palette(bg, fg, accents, hints=None, reserve_red_for_error=False,
                 return c
         return fallback
 
-    def reddish(c):
+    def reddish(c: str) -> bool:
+        """Return whether ``c`` sits in the red band with visible saturation."""
         h, sat = hue_sat(c)
         return (h >= 340 or h <= 20) and sat > 0.15
 
@@ -179,7 +244,8 @@ def build_palette(bg, fg, accents, hints=None, reserve_red_for_error=False,
         far = 10
     error = hints.get('error') or take(lambda c: reddish(c), synth(far, PT))
 
-    def role(c, t):
+    def role(c: str, t: float) -> str:
+        """Return colour ``c`` re-toned to ``t`` as a hex string."""
         return hx(at_tone(c, t))
 
     # A scheme that ships its own surface ladder keeps it; anything missing is
@@ -188,16 +254,18 @@ def build_palette(bg, fg, accents, hints=None, reserve_red_for_error=False,
     # surface0-2 but its overlay1 is too light to pass as a dark rung, and a
     # derived fallback that ignored the hinted rungs below it would sink under
     # them - an elevated surface rendering darker than the one it sits on.
-    surf = hints.get('surfaces') or {}
+    surf: dict[str, str] = hints.get('surfaces') or {}
     # a light ladder is tighter than a dark one - the same spread that reads as
     # depth on black reads as dirt on white
     if light:
-        rungs = [('low', bt - 3), ('container', bt - 6), ('high', bt - 9),
-                 ('highest', bt - 12)]
+        rungs: list[tuple[str, float]] = [
+            ('low', bt - 3), ('container', bt - 6), ('high', bt - 9),
+            ('highest', bt - 12)]
     else:
         rungs = [('low', bt + 5), ('container', bt + 9), ('high', bt + 14),
                  ('highest', bt + 19), ('bright', bt + 22)]
-    ladder, edge = {}, bt
+    ladder: dict[str, str] = {}
+    edge = bt
     for key, dt in rungs:
         c = surf.get(key)
         if c and sgn * (tone(c) - edge) > 0:
@@ -217,7 +285,8 @@ def build_palette(bg, fg, accents, hints=None, reserve_red_for_error=False,
     else:
         ladder['lowest'] = hx(low) if (low and tone(low) < bt) else role(bg, max(0, bt - 4))
 
-    def layer(key, t):
+    def layer(key: str, t: float) -> str:
+        """Look up a surface rung by role key."""
         return ladder[key]
 
     # on-roles sit at the far end of their range from the mode's background
@@ -278,7 +347,7 @@ DARK_INK_MIN, DARK_INK_MAX = 85.0, 90.0
 DARK_ACCENT_TONE = 80.0
 
 
-def dark_side(pal):
+def dark_side(pal: Palette) -> Palette:
     """A light palette (the 36 roles) -> the same palette as a dark scheme.
 
     gen-light-palette.py the other way round, for a scheme authored light:
@@ -286,13 +355,32 @@ def dark_side(pal):
     window Lucid's dark themes sit in, which keeps the neutral hues that make
     the scheme recognisable. The accents keep their hue and chroma and move to
     the tone M3 gives them on a dark ground.
+
+    Args:
+        pal: Complete palette dictionary with light surfaces.
+
+    Returns:
+        A newly built palette dictionary for dark mode.
     """
     light_bg, light_fg = pal["surface"], pal["on_surface"]
     bg = hx(at_tone(light_fg, min(DARK_SURFACE_MAX, max(DARK_SURFACE_MIN, tone(light_fg)))))
     fg = hx(at_tone(light_bg, min(DARK_INK_MAX, max(DARK_INK_MIN, tone(light_bg)))))
-    hints = {role: hx(at_tone(pal[role], DARK_ACCENT_TONE))
-             for role in ("primary", "secondary", "tertiary", "error") if pal.get(role)}
-    return build_palette(bg, fg, list(hints.values()), hints, mode="dark")
+    hints: PaletteHints = {}
+    primary = pal.get("primary")
+    if primary:
+        hints["primary"] = hx(at_tone(primary, DARK_ACCENT_TONE))
+    secondary = pal.get("secondary")
+    if secondary:
+        hints["secondary"] = hx(at_tone(secondary, DARK_ACCENT_TONE))
+    tertiary = pal.get("tertiary")
+    if tertiary:
+        hints["tertiary"] = hx(at_tone(tertiary, DARK_ACCENT_TONE))
+    error = pal.get("error")
+    if error:
+        hints["error"] = hx(at_tone(error, DARK_ACCENT_TONE))
+    accents = [hints[role] for role in ("primary", "secondary", "tertiary", "error")
+               if role in hints]
+    return build_palette(bg, fg, accents, hints, mode="dark")
 
 
 # hue bands, named the way a theme author would
@@ -302,14 +390,16 @@ _HUE_NAMES = [(15, "red"), (40, "orange"), (62, "amber"), (85, "olive"),
               (340, "magenta"), (352, "pink"), (361, "red")]
 
 
-def hue_name(h):
+def hue_name(h: float) -> str:
+    """Return the human colour name for a hue angle in degrees."""
     for edge, name in _HUE_NAMES:
         if h < edge:
             return name
     return "red"
 
 
-def _surface_word(c):
+def _surface_word(c: str) -> str:
+    """Describe a background colour in the vocabulary of shipped themes."""
     t, (h, s) = tone(c), hue_sat(c)
     if t >= 50:
         # a light scheme's ground
@@ -322,7 +412,8 @@ def _surface_word(c):
     return f"{shade} {hue_name(h)}"
 
 
-def _accent_word(c):
+def _accent_word(c: str) -> str:
+    """Describe an accent colour by its hue and saturation."""
     h, s = hue_sat(c)
     n = hue_name(h)
     if s < 0.35:
@@ -330,7 +421,7 @@ def _accent_word(c):
     return f"vivid {n}" if s > 0.85 else n
 
 
-def describe(pal):
+def describe(pal: Palette) -> str:
     """A one-line description in the same voice as the shipped themes.
 
     An imported scheme has no blurb of its own, and the palette is the only
@@ -357,7 +448,8 @@ def describe(pal):
 CORE_ROLES = ("surface", "on_surface", "primary", "secondary", "tertiary", "error")
 
 
-def save_theme(theme_dir, name, pal, mode="dark", source="", detected=""):
+def save_theme(theme_dir: str, name: str, pal: Palette, mode: str = "dark",
+               source: str = "", detected: str = "") -> ThemeMeta:
     """Write a palette that is already complete (edited, or a Lucid palette
     file) as <theme_dir>/<id>/ and return its meta.json.
 
@@ -366,6 +458,17 @@ def save_theme(theme_dir, name, pal, mode="dark", source="", detected=""):
     imported light scheme is, and its dark side is dark_side() of it. The
     light file is written after the dark one, so apply-theme.sh finds it
     fresh and uses it as it is.
+
+    Args:
+        theme_dir: Directory under which the theme folder is created.
+        name: Human-readable theme name used to derive the folder id.
+        pal: Complete palette to save.
+        mode: ``"light"`` or ``"dark"`` palette mode.
+        source: Source description stored in metadata.
+        detected: Detector label stored in metadata.
+
+    Returns:
+        The metadata dictionary written to meta.json.
     """
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "theme"
     tid, n = base, 2
@@ -380,25 +483,41 @@ def save_theme(theme_dir, name, pal, mode="dark", source="", detected=""):
             json.dump(pal, f, indent=2)
     # the swatch and the description are the palette as it was made, light
     # or dark, like an imported scheme's
-    meta = {"id": tid, "name": name, "desc": describe(pal), "swatchBg": pal["surface"],
-            "swatchAccent": pal["primary"], "source": source, "detected": detected, "user": True}
+    meta: ThemeMeta = {
+        "id": tid, "name": name, "desc": describe(pal), "swatchBg": pal["surface"],
+        "swatchAccent": pal["primary"], "source": source, "detected": detected, "user": True
+    }
     with open(f"{theme_dir}/{tid}/meta.json", "w") as f:
         json.dump(meta, f, indent=2)
     return meta
 
 
-def read_lucid_palette(path):
+def read_lucid_palette(path: str) -> LucidPaletteFile | None:
     """A palette file Lucid wrote (Settings -> Palettes -> Export), or None.
-    It holds every role already, so it goes back in as it is, unbuilt."""
+    It holds every role already, so it goes back in as it is, unbuilt.
+
+    Args:
+        path: Path to the exported palette JSON file.
+
+    Returns:
+        Parsed name, mode and palette, or ``None`` when the file is missing,
+        malformed, or not a complete Lucid palette.
+    """
     try:
         with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+            data: object = json.load(f)
     except (OSError, ValueError):
         return None
-    if not isinstance(data, dict) or data.get("lucid") != "palette" or not isinstance(data.get("palette"), dict):
+    if not isinstance(data, dict):
         return None
-    pal = {k: v.lower() for k, v in data["palette"].items()
-           if isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)}
+    raw_pal = data.get("palette")
+    if data.get("lucid") != "palette" or not isinstance(raw_pal, dict):
+        return None
+    pal: Palette = {
+        k: v.lower() for k, v in raw_pal.items()
+        if isinstance(k, str) and isinstance(v, str)
+        and re.fullmatch(r"#[0-9a-fA-F]{6}", v)
+    }
     if any(r not in pal for r in CORE_ROLES):
         return None
     mode = "light" if data.get("mode") == "light" else "dark"
@@ -418,19 +537,32 @@ SURFACE_ROLES = ("background", "surface", "surface_dim", "surface_bright", "surf
                  "surface_container_high", "surface_container_highest")
 
 
-def light_tint():
+def light_tint() -> float:
     """Settings -> General -> Accent tint, as Theme.qml reads it for a light palette."""
+    k: object = -1
     try:
         with open(os.path.expanduser("~/.config/quickshell/lucidprefs/prefs.json"), encoding="utf-8") as f:
-            k = json.load(f).get("surfaceTint", -1)
+            prefs: object = json.load(f)
+            if not isinstance(prefs, dict):
+                raise AttributeError("prefs is not an object")
+            k = prefs.get("surfaceTint", -1)
     except (OSError, ValueError, AttributeError):
         k = -1
     return float(k) if isinstance(k, (int, float)) and k >= 0 else TINT_AUTO
 
 
-def _tint(c, k, primary):
+def _tint(c: RGB, k: float, primary: RGB) -> RGB:
     """Theme.qml's tint(): pull a neutral toward the accent's hue, then pin it
-    back on its own tone so the ladder keeps its spacing."""
+    back on its own tone so the ladder keeps its spacing.
+
+    Args:
+        c: Colour to tint as a 0..1 RGB triple.
+        k: Tint amount; non-positive leaves the colour unchanged.
+        primary: Accent whose hue and saturation drive the tint.
+
+    Returns:
+        The tinted colour as a 0..1 RGB triple.
+    """
     if k <= 0 or max(primary) == min(primary):
         return c
     h, _, s = colorsys.rgb_to_hls(*primary)
@@ -439,13 +571,26 @@ def _tint(c, k, primary):
     head = max(pure) - min(pure)
     if head <= 0.001:
         return c
-    f = min(1, k * TINT_TARGET / head)
-    return at_tone(tuple(a * (1 - f) + b * f for a, b in zip(c, pure)), t)
+    f = min(1.0, k * TINT_TARGET / head)
+    mixed = (
+        c[0] * (1 - f) + pure[0] * f,
+        c[1] * (1 - f) + pure[1] * f,
+        c[2] * (1 - f) + pure[2] * f,
+    )
+    return at_tone(mixed, t)
 
 
-def app_surfaces(pal, k=None):
+def app_surfaces(pal: Palette, k: float | None = None) -> Palette:
     """{role: hex} -> the same palette with every surface role where the shell
-    draws it. a dark palette, or a tint of 0, comes back unchanged."""
+    draws it. a dark palette, or a tint of 0, comes back unchanged.
+
+    Args:
+        pal: Palette role-to-hex mapping.
+        k: Optional tint override; defaults to the saved preference.
+
+    Returns:
+        A copy of the palette with light surface roles tinted.
+    """
     k = light_tint() if k is None else k
     surface, primary = pal.get("surface"), pal.get("primary")
     if not surface or not primary or tone(surface) <= 50 or k <= 0:

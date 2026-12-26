@@ -44,6 +44,7 @@
 #   notemplate        the wal sddm_theme.conf.tpl template is missing
 
 set -euo pipefail
+trap 'echo "sync-sddm: command failed (line $LINENO): $BASH_COMMAND" >&2' ERR
 
 CHECK=0
 MISSING=0
@@ -53,7 +54,12 @@ while [[ "${1:-}" == --* ]]; do
         --check) CHECK=1 ;;
         --missing) MISSING=1 ;;
         --lock) LOCK=1 ;;
-        *) break ;;
+        *)
+            echo "sync-sddm: unknown option: $1" >&2
+            echo "usage: sync-sddm.sh [--check] [--missing] [palette.json]" >&2
+            echo "       sync-sddm.sh --lock <layout.json> [weather.json] [language]" >&2
+            exit 1
+            ;;
     esac
     shift
 done
@@ -124,6 +130,10 @@ if grep -q '^Theme-Id=lucid$' "$DIR/metadata.desktop" 2>/dev/null; then
     # comma in it can never turn a QSettings value into a list
     if [[ $LOCK -eq 1 ]]; then
         (( ${#LOCK_LAYOUT} > 0 && ${#LOCK_LAYOUT} <= 65536 && ${#LOCK_WEATHER} <= 4096 )) || lockreport bad
+        if ! command -v python3 &>/dev/null; then
+            echo "sync-sddm: python3 is required to validate the lock layout" >&2
+            lockreport bad
+        fi
         python3 -c 'import json, sys
 for a in sys.argv[1:]:
     if a and not isinstance(json.loads(a), dict):
@@ -131,19 +141,40 @@ for a in sys.argv[1:]:
         if [[ $SHARED -eq 0 ]]; then
             mkdir "$OUT" 2>/dev/null || true
             [[ -d "$OUT" && ! -L "$OUT" && -O "$OUT" ]] || lockreport readonly
-            chmod 755 "$OUT"
+            if ! chmod 755 "$OUT"; then
+                echo "sync-sddm: could not set permissions on $OUT" >&2
+                lockreport readonly
+            fi
         fi
-        TMPL=$(mktemp "$OUT/.lock.conf.XXXXXX") || lockreport readonly
-        {
+        TMPL=""
+        cleanup_lock() { [[ -n "$TMPL" ]] && rm -f -- "$TMPL"; return 0; }
+        trap cleanup_lock EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        if ! TMPL=$(mktemp "$OUT/.lock.conf.XXXXXX"); then
+            TMPL=""
+            lockreport readonly
+        fi
+        if ! {
             echo "[General]"
             echo "# written by sync-sddm.sh --lock from $ME's shell. edits are overwritten."
-            echo "layout=$(printf '%s' "$LOCK_LAYOUT" | base64 -w0)"
-            [[ -n "$LOCK_WEATHER" ]] && echo "weather=$(printf '%s' "$LOCK_WEATHER" | base64 -w0)"
+            echo "layout=$(printf '%s' "$LOCK_LAYOUT" | base64 | tr -d '\n')"
+            [[ -n "$LOCK_WEATHER" ]] && echo "weather=$(printf '%s' "$LOCK_WEATHER" | base64 | tr -d '\n')"
             [[ -n "$LOCK_LANG" ]] && echo "language=$LOCK_LANG"
             echo "stamp=$(date +%s)"
-        } > "$TMPL"
-        chmod 644 "$TMPL"
-        mv -f "$TMPL" "$OUT/lock.conf"
+        } > "$TMPL"; then
+            echo "sync-sddm: could not write $OUT/lock.conf" >&2
+            lockreport readonly
+        fi
+        if ! chmod 644 "$TMPL"; then
+            echo "sync-sddm: could not set permissions on $OUT/lock.conf" >&2
+            lockreport readonly
+        fi
+        if ! mv -f -- "$TMPL" "$OUT/lock.conf"; then
+            echo "sync-sddm: could not replace $OUT/lock.conf" >&2
+            lockreport readonly
+        fi
+        TMPL=""
         # a theme from before layouts has no parts/ to draw this with yet
         [[ -f "$DIR/parts/Stage.qml" ]] || lockreport old
         lockreport ok
@@ -153,16 +184,28 @@ for a in sys.argv[1:]:
 
     # one at a time: a live wallpaper's copy finishes in the background and
     # runs this again, maybe while a wallpaper change is painting
-    mkdir -p "$HOME/.cache/lucid"
-    exec 7>"$HOME/.cache/lucid/sddm-sync.lock"
-    flock -w 60 7 || true
+    if ! mkdir -p "$HOME/.cache/lucid"; then
+        echo "sync-sddm: could not create $HOME/.cache/lucid" >&2
+        exit 1
+    fi
+    if ! exec 7>"$HOME/.cache/lucid/sddm-sync.lock"; then
+        echo "sync-sddm: could not open $HOME/.cache/lucid/sddm-sync.lock" >&2
+        exit 1
+    fi
+    if ! flock -w 60 7; then
+        echo "sync-sddm: timed out waiting for $HOME/.cache/lucid/sddm-sync.lock; leaving $THEME alone" >&2
+        exit 1
+    fi
 
     if [[ $SHARED -eq 0 ]]; then
         mkdir "$OUT" 2>/dev/null || true
         # checked again: another account could have taken the name in between
         [[ -d "$OUT" && ! -L "$OUT" && -O "$OUT" ]] || report "readonly $OUT"
         # the greeter runs as sddm, whatever this account's umask says
-        chmod 755 "$OUT"
+        if ! chmod 755 "$OUT"; then
+            echo "sync-sddm: could not set permissions on $OUT" >&2
+            exit 1
+        fi
     fi
 
     # the running shell is the only place the resolved tokens exist
@@ -178,14 +221,17 @@ for a in sys.argv[1:]:
     TMPC=""
     TMPJ=""
     TMPV=""
+    KEY_TMP=""
     cleanup() {
         local f
-        for f in "$TMPC" "$TMPJ" "$TMPV"; do
+        for f in "$TMPC" "$TMPJ" "$TMPV" "$KEY_TMP"; do
             [[ -n "$f" ]] && rm -f -- "$f"
         done
         return 0
     }
     trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     # the greeter offers a fingerprint only to an account with one enrolled.
     # fprintd-list lists them as " - #0: right-index-finger"
     FINGER=false
@@ -229,15 +275,17 @@ for a in sys.argv[1:]:
         flock 6
         [[ "$(head -n1 "$HOME/.cache/current_live_wallpaper" 2>/dev/null || true)" == "$live" ]] || return 0
         if [[ ! -s "$VID_DIR/$key.mp4" ]]; then
-            tmp="$VID_DIR/.$key.$BASHPID.mp4"
+            if ! tmp=$(mktemp --suffix=.mp4 "$VID_DIR/.$key.XXXXXX"); then
+                return 0
+            fi
             # -threads ahead of -i caps the decoder too, which otherwise takes every core
             if "${low[@]}" ffmpeg -v error -y -threads 2 -i "$live" -an -sn -dn \
                    -filter_threads 1 -vf "$VF" \
                    -c:v libx264 -preset veryfast -crf "$VCRF" -pix_fmt yuv420p \
                    -movflags +faststart -threads 2 "$tmp"; then
-                mv -f "$tmp" "$VID_DIR/$key.mp4"
+                mv -f -- "$tmp" "$VID_DIR/$key.mp4"
             else
-                rm -f "$tmp"
+                rm -f -- "$tmp"
                 : > "$VID_DIR/$key.fail"
                 return 0
             fi
@@ -256,16 +304,34 @@ for a in sys.argv[1:]:
         if [[ -s "$OUT/background.mp4" && "$(cat "$OUT/background.key" 2>/dev/null)" == "$KEY" ]]; then
             VIDEO=background.mp4
             # a copy made before VID_DIR existed counts too
-            if [[ ! -s "$VID_DIR/$KEY.mp4" ]] && cp "$OUT/background.mp4" "$VID_DIR/.$KEY.$$.mp4" 2>/dev/null; then
-                mv -f "$VID_DIR/.$KEY.$$.mp4" "$VID_DIR/$KEY.mp4"
+            if [[ ! -s "$VID_DIR/$KEY.mp4" ]]; then
+                if TMPV=$(mktemp --suffix=.mp4 "$VID_DIR/.$KEY.XXXXXX"); then
+                    if cp -- "$OUT/background.mp4" "$TMPV" &&
+                        chmod 644 "$TMPV" &&
+                        mv -f -- "$TMPV" "$VID_DIR/$KEY.mp4"; then
+                        TMPV=""
+                    else
+                        rm -f -- "$TMPV"
+                        TMPV=""
+                    fi
+                fi
             fi
         elif [[ -s "$VID_DIR/$KEY.mp4" ]]; then
-            TMPV=$(mktemp --suffix=.mp4 "$OUT/.background.XXXXXX")
-            cp "$VID_DIR/$KEY.mp4" "$TMPV"
-            chmod 644 "$TMPV"
-            mv -f "$TMPV" "$OUT/background.mp4"
-            echo "$KEY" > "$OUT/background.key"
-            chmod 644 "$OUT/background.key"
+            if ! TMPV=$(mktemp --suffix=.mp4 "$OUT/.background.XXXXXX") ||
+                ! cp -- "$VID_DIR/$KEY.mp4" "$TMPV" ||
+                ! chmod 644 "$TMPV" ||
+                ! mv -f -- "$TMPV" "$OUT/background.mp4"; then
+                echo "sync-sddm: could not publish $OUT/background.mp4" >&2
+                exit 1
+            fi
+            TMPV=""
+            KEY_TMP=$(mktemp "$OUT/.background.key.XXXXXX") || exit 1
+            if ! { echo "$KEY" > "$KEY_TMP" && chmod 644 "$KEY_TMP" && mv -f -- "$KEY_TMP" "$OUT/background.key"; }; then
+                rm -f -- "$KEY_TMP"
+                echo "sync-sddm: could not write $OUT/background.key" >&2
+                exit 1
+            fi
+            KEY_TMP=""
             touch "$VID_DIR/$KEY.mp4"
             VIDEO=background.mp4
         elif [[ ! -e "$VID_DIR/$KEY.fail" ]]; then
@@ -274,8 +340,8 @@ for a in sys.argv[1:]:
         fi
     fi
 
-    TMPC=$(mktemp "$OUT/.theme.conf.XXXXXX")
-    {
+    TMPC=$(mktemp "$OUT/.theme.conf.XXXXXX") || exit 1
+    if ! {
         echo "[General]"
         echo "# written by sync-sddm.sh from $ME's running shell. edits are overwritten."
         echo "background=background.jpg"
@@ -290,9 +356,15 @@ t = json.loads(sys.argv[1])
 for k, v in t.items():
     print("%s=%s" % (k, str(v).lower() if isinstance(v, bool) else v))
 PY
-    } > "$TMPC"
-    chmod 644 "$TMPC"
-    mv -f "$TMPC" "$OUT/theme.conf"
+    } > "$TMPC"; then
+        echo "sync-sddm: could not write $OUT/theme.conf" >&2
+        exit 1
+    fi
+    if ! chmod 644 "$TMPC" || ! mv -f -- "$TMPC" "$OUT/theme.conf"; then
+        echo "sync-sddm: could not replace $OUT/theme.conf" >&2
+        exit 1
+    fi
+    TMPC=""
     # gone only once theme.conf has stopped naming it
     if [[ -z "$VIDEO" ]]; then
         rm -f "$OUT/background.mp4" "$OUT/background.key"
@@ -304,18 +376,27 @@ PY
     # down, and too far for a picture wider than the screen
     WALL=$(cat "$HOME/.cache/current_wallpaper" 2>/dev/null || true)
     if [[ -n "$WALL" && -f "$WALL" ]]; then
-        TMPJ=$(mktemp --suffix=.jpg "$OUT/.background.XXXXXX")
+        TMPJ=$(mktemp --suffix=.jpg "$OUT/.background.XXXXXX") || exit 1
         IM=$(command -v magick || command -v convert || true)
         if [[ -n "$IM" ]]; then
-            MAGICK_THREAD_LIMIT="${MAGICK_THREAD_LIMIT:-2}" \
+            if ! MAGICK_THREAD_LIMIT="${MAGICK_THREAD_LIMIT:-2}" \
                 "$IM" "$WALL[0]" -auto-orient -strip \
                   -resize "${SCREEN}^>" \
-                  -quality 95 -sampling-factor 4:4:4 "$TMPJ"
+                  -quality 95 -sampling-factor 4:4:4 "$TMPJ"; then
+                echo "sync-sddm: could not build $OUT/background.jpg" >&2
+                exit 1
+            fi
         else
-            cp "$WALL" "$TMPJ"
+            if ! cp -- "$WALL" "$TMPJ"; then
+                echo "sync-sddm: could not copy $WALL to $OUT/background.jpg" >&2
+                exit 1
+            fi
         fi
-        chmod 644 "$TMPJ"
-        mv -f "$TMPJ" "$OUT/background.jpg"
+        if ! chmod 644 "$TMPJ" || ! mv -f -- "$TMPJ" "$OUT/background.jpg"; then
+            echo "sync-sddm: could not replace $OUT/background.jpg" >&2
+            exit 1
+        fi
+        TMPJ=""
     fi
     exit 0
 fi
@@ -331,7 +412,10 @@ if [[ ! -w "$CONF" && -x "$SYNC_BIN" ]]; then
     TPL="${HOME}/.config/wal/templates/sddm_theme.conf.tpl"
     [[ -f "$TPL" ]] || report notemplate
     [[ -f "$PALETTE" ]] || report nopalette
-    command -v jq &>/dev/null || report nopalette
+    if ! command -v jq &>/dev/null; then
+        echo "sync-sddm: jq is required to read the palette" >&2
+        report nopalette
+    fi
 
     ACCENT=$(c primary)
     BG=$(c surface)
@@ -344,18 +428,29 @@ if [[ ! -w "$CONF" && -x "$SYNC_BIN" ]]; then
     mkdir -p "$WAL_DIR"
     TMP=""
     TMPB=""
-    cleanup_sddm() { rm -f -- "${TMP:-}" "${TMPB:-}"; }
+    cleanup_sddm() {
+        local f
+        for f in "${TMP:-}" "${TMPB:-}"; do
+            [[ -n "$f" ]] && rm -f -- "$f"
+        done
+        return 0
+    }
     trap cleanup_sddm EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
 
     TMP=$(mktemp "$WAL_DIR/.sddm_theme.XXXXXX") || exit 1
-    sed \
+    if ! sed \
         -e "s/%PRIMARY%/${ACCENT}/g" \
         -e "s/%ACCENT%/${ACCENT}/g" \
         -e "s/%BACKGROUND%/${BG}/g" \
         -e "s/%TEXT%/${FG}/g" \
-        "$TPL" > "$TMP" || exit 1
+        "$TPL" > "$TMP"; then
+        echo "sync-sddm: could not render the $THEME theme config" >&2
+        exit 1
+    fi
     chmod 644 "$TMP"
-    mv -f "$TMP" "$WAL_DIR/sddm_theme.conf"
+    mv -f -- "$TMP" "$WAL_DIR/sddm_theme.conf"
     TMP=""
 
     WALL=$(cat "$HOME/.cache/current_wallpaper" 2>/dev/null || true)
@@ -370,9 +465,10 @@ if [[ ! -w "$CONF" && -x "$SYNC_BIN" ]]; then
         fi
         if [[ -s "$TMPB" ]]; then
             chmod 644 "$TMPB"
-            mv -f "$TMPB" "$WAL_DIR/sddm_background.jpg"
+            mv -f -- "$TMPB" "$WAL_DIR/sddm_background.jpg"
         else
-            rm -f "$TMPB"
+            rm -f -- "$TMPB"
+            echo "warning: could not build the login screen's background" >&2
         fi
         TMPB=""
     fi
@@ -386,17 +482,25 @@ fi
 
 [[ -w "$CONF" ]] || report "readonly $CONF"
 [[ -f "$PALETTE" ]] || report nopalette
-command -v jq &>/dev/null || report nopalette
+if ! command -v jq &>/dev/null; then
+    echo "sync-sddm: jq is required to read the palette" >&2
+    report nopalette
+fi
 
 ACCENT=$(c primary)
 BG=$(c surface)
 FG=$(c on_surface)
-[[ -n "$ACCENT" && -n "$BG" && -n "$FG" ]] || report nopalette
+[[ "$ACCENT" =~ ^#[0-9a-fA-F]{3,8}$ && "$BG" =~ ^#[0-9a-fA-F]{3,8}$ && "$FG" =~ ^#[0-9a-fA-F]{3,8}$ ]] || report nopalette
 
 ok "ok $THEME"
 
-TMP=$(mktemp)
-awk -v accent="$ACCENT" -v bg="$BG" -v fg="$FG" '
+TMP=""
+cleanup_direct() { [[ -n "$TMP" ]] && rm -f -- "$TMP"; return 0; }
+trap cleanup_direct EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+TMP=$(mktemp) || { echo "sync-sddm: could not create a temporary file" >&2; exit 1; }
+if ! awk -v accent="$ACCENT" -v bg="$BG" -v fg="$FG" '
 {
     line = $0
     if (match(line, /^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=[[:space:]]*/)) {
@@ -420,8 +524,15 @@ awk -v accent="$ACCENT" -v bg="$BG" -v fg="$FG" '
         }
     }
     print line
-}' "$CONF" > "$TMP"
+}' "$CONF" > "$TMP"; then
+    echo "sync-sddm: could not prepare the new $THEME theme.conf" >&2
+    exit 1
+fi
 
 # cp rather than mv, so the file keeps its own owner and mode
-cp "$TMP" "$CONF"
-rm -f "$TMP"
+if ! cp -- "$TMP" "$CONF"; then
+    echo "sync-sddm: could not write $CONF" >&2
+    exit 1
+fi
+rm -f -- "$TMP"
+TMP=""
