@@ -35,5 +35,8 @@ rc5=$?
 bash "${SCRIPT_DIR}/palette_test.sh"
 rc6=$?
 
-echo "== RESULT: lib=${rc1} picker_flow=${rc2} auto_rotate=${rc3} extra=${rc4} toggle_wallpaper=${rc5} palette=${rc6}"
-[[ $rc1 -eq 0 && $rc2 -eq 0 && $rc3 -eq 0 && $rc4 -eq 0 && $rc5 -eq 0 && $rc6 -eq 0 ]]
+bash "${SCRIPT_DIR}/harmonize_test.sh"
+rc7=$?
+
+echo "== RESULT: lib=${rc1} picker_flow=${rc2} auto_rotate=${rc3} extra=${rc4} toggle_wallpaper=${rc5} palette=${rc6} harmonize=${rc7}"
+[[ $rc1 -eq 0 && $rc2 -eq 0 && $rc3 -eq 0 && $rc4 -eq 0 && $rc5 -eq 0 && $rc6 -eq 0 && $rc7 -eq 0 ]]
