@@ -192,7 +192,7 @@
     "mediaStyle": "disc",
     "mediaTitleWidth": 170,
     "mediaWheelVolume": true,
-    "monitorBarScreen": "",
+    "monitorBarScreen": "*",
     "monitorDockScreen": "",
     "monitorSetups": "{\"desc:ASUSTek COMPUTER INC VG258 N1LMQS159381\":{\"mode\":\"1920x1080@120.00\",\"transform\":0}}",
     "monitorShellScreen": "",

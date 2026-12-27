@@ -1,0 +1,5 @@
+-- Stub de compatibilidad: Lucid Settings > Displays comprueba que este archivo
+-- exista y contenga el módulo para saber que la config de Hyprland carga sus
+-- reglas de pantalla. Las reglas de verdad viven en ../lucid/monitors.lua
+-- (cargado desde hyprland.lua), que expone LucidMonitors.apply()/gather() y
+-- lee los datos de ../lucid-monitors.lua. No pongas reglas aquí.

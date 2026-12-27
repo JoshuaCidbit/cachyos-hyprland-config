@@ -53,4 +53,71 @@ function M.prev()
     end
 end
 
+-- ── Anclaje de workspaces a monitores ──────────────────────────────────────
+--
+-- El workspace N vive en el monitor N, contando las pantallas de mayor a
+-- menor área (la principal — la de mayor resolución — es el 1). El resto de
+-- workspaces no tienen regla: abren en el monitor que tenga el foco, igual
+-- que los specials. Si un monitor no está enchufado, su regla no matchea y
+-- ese workspace también sigue al foco.
+--
+-- Recalculado en cada carga de config, así que no hay descripciones fijadas:
+-- en otra máquina con otras pantallas, la misma regla vale.
+
+-- monitores de mayor a menor área (empate: el que está más a la izquierda)
+local function anchored_monitors()
+    local list = {}
+    for _, mon in ipairs(hl.get_monitors() or {}) do
+        if not mon.is_mirror then
+            list[#list + 1] = mon
+        end
+    end
+    table.sort(list, function(a, b)
+        local area_a = (a.width or 0) * (a.height or 0)
+        local area_b = (b.width or 0) * (b.height or 0)
+        if area_a ~= area_b then return area_a > area_b end
+        return (a.x or 0) < (b.x or 0)
+    end)
+    return list
+end
+
+local function anchor_rules()
+    for i, mon in ipairs(anchored_monitors()) do
+        local output = mon.description and mon.description ~= "" and ("desc:" .. mon.description) or mon.name
+        hl.workspace_rule({
+            workspace = tostring(i),
+            monitor   = output,
+            default   = true,
+        })
+    end
+end
+
+anchor_rules()
+
+-- un monitor enchufado en caliente recupera sus workspaces: los que su regla
+-- le asigna y que hayan acabado en otra pantalla vuelven a su dueño, y si el
+-- nuevo muestra el workspace vacío de otro, abre el suyo más bajo
+hl.on("monitor.added", function()
+    local by_output, first_ws = {}, {}
+    for i, mon in ipairs(anchored_monitors()) do
+        local key = (mon.description and mon.description ~= "") and ("desc:" .. mon.description) or mon.name
+        by_output[key] = mon.name
+        first_ws[mon.name] = i
+    end
+    for _, ws in ipairs(hl.get_workspaces() or {}) do
+        if not ws.special and type(ws.id) == "number" and ws.id >= 1 then
+            local mon_name = by_output[tostring(ws.id)]
+            if mon_name and ws.monitor and ws.monitor.name ~= mon_name then
+                pcall(hl.dispatch, hl.dsp.workspace.move({ workspace = ws.id, monitor = mon_name }))
+            end
+        end
+    end
+    for _, mon in ipairs(hl.get_monitors() or {}) do
+        local active = mon.active_workspace
+        if first_ws[mon.name] and active and active.is_empty and active.id ~= first_ws[mon.name] then
+            pcall(function() mon:set_workspace({ workspace = first_ws[mon.name] }) end)
+        end
+    end
+end)
+
 return M

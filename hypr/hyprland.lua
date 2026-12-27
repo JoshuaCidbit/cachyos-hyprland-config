@@ -29,13 +29,10 @@ end
 -- Maybe set current colours to defaults
 maybe_copy(hypr .. "/scheme/default.lua", hypr .. "/scheme/current.lua")
 
--- Default monitor conf
-hl.monitor({
-    output   = "",
-    mode     = "1920x1080@119.98Hz",
-    position = "auto",
-    scale    = 1,
-})
+-- Displays (Lucid Settings) manda en los monitores: su módulo pone la regla
+-- wildcard y aplica en vivo ~/.config/hypr/lucid-monitors.lua (datos que
+-- Displays reescribe en cada cambio) sin necesidad de recargar la config.
+require("lucid.monitors")
 
 -- Configs
 require("hyprland.env")
