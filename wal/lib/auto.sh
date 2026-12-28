@@ -71,7 +71,7 @@ _auto_interval_label() {
 
 # Devuelve el texto del timer para el picker (barra -mesg de rofi):
 #   - ""              → rotación desactivada (no se muestra)
-#   - "⏱ HH:MM"      → hora del próximo cambio (formato 24h), sea cual sea el intervalo
+#   - "⏱ HH:MM"      → hora del próximo cambio (formato 24h)
 _timer_mesg() {
     local interval
     interval="$(get_auto_interval)"
