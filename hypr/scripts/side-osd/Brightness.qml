@@ -1,18 +1,21 @@
-pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// brightness follows whatever the machine offers: a real backlight through
-// brightnessctl, or ddcutil for a desktop monitor. with neither, the band
-// steps aside and the card shows the sound alone. the probe runs once at
-// startup: a laptop keeps a backlight, a monitor over hdmi usually answers
-// only ddc
-Singleton {
+// brightness for one screen: ddcutil for a desktop monitor, or a real
+// backlight through brightnessctl when the connector answers no ddc (a laptop
+// panel). each strip owns one of these, so its bands read and write the
+// display they sit on. with neither backend on that screen, the band steps
+// aside and the card shows the sound alone. the probe runs once at startup:
+// the bus is picked from the connector ddcutil reports for this screen's
+// output name, so nothing about a particular monitor is hardcoded
+Item {
     id: brightness
 
+    property string screenName: ""
     property string backend: ""
     property string device: ""
+    property string bus: ""
     property int percent: 0
     property int maximum: 100
     property int pendingLevel: -1
@@ -24,7 +27,6 @@ Singleton {
         id: backlightProbe
 
         command: ["sh", "-c", "ls -1 /sys/class/backlight 2>/dev/null | head -n 1"]
-        running: true
         stdout: StdioCollector {
             onStreamFinished: {
                 const found = text.trim();
@@ -32,22 +34,43 @@ Singleton {
                     brightness.backend = "backlight";
                     brightness.device = found;
                     brightness.read();
-                } else {
-                    ddcProbe.running = true;
                 }
             }
         }
     }
 
+    // ddcutil's brief discovery lists one block per display with its i2c bus
+    // and drm connector, e.g. "card1-<output>". the connector ends with the
+    // wayland output name, which is what the strip is given
+    function busFor(text, screen) {
+        if (!screen)
+            return "";
+
+        const blocks = text.split(/^Display\s+\d+\s*$/m);
+        for (let i = 0; i < blocks.length; i++) {
+            const b = blocks[i];
+            const found = /I2C bus:\s*\/dev\/i2c-(\d+)/.exec(b);
+            const connector = /DRM[_ ]connector:\s*(\S+)/.exec(b);
+            if (found && connector && connector[1].endsWith("-" + screen))
+                return found[1];
+        }
+        return "";
+    }
+
     Process {
         id: ddcProbe
 
-        command: ["ddcutil", "getvcp", "10", "--terse"]
+        command: ["ddcutil", "detect", "--brief"]
+        running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                if (/\d+\s+\d+\s*$/.test(text.trim())) {
+                const found = brightness.busFor(text, brightness.screenName);
+                if (found !== "") {
                     brightness.backend = "ddc";
+                    brightness.bus = found;
                     brightness.read();
+                } else {
+                    backlightProbe.running = true;
                 }
             }
         }
@@ -84,7 +107,7 @@ Singleton {
             const base = "/sys/class/backlight/" + brightness.device;
             brightnessRead.command = ["sh", "-c", "printf '%s %s' \"$(cat " + base + "/brightness)\" \"$(cat " + base + "/max_brightness)\""];
         } else {
-            brightnessRead.command = ["ddcutil", "getvcp", "10", "--terse"];
+            brightnessRead.command = ["ddcutil", "getvcp", "10", "--bus", brightness.bus, "--terse"];
         }
         brightnessRead.running = true;
     }
@@ -121,7 +144,7 @@ Singleton {
         if (brightness.backend === "backlight") {
             brightnessSet.command = ["brightnessctl", "-d", brightness.device, "s", String(raw)];
         } else {
-            brightnessSet.command = ["ddcutil", "setvcp", "10", String(raw), "--terse"];
+            brightnessSet.command = ["ddcutil", "setvcp", "10", String(raw), "--bus", brightness.bus, "--terse"];
         }
         brightness.pendingLevel = clamped;
         brightnessSet.running = true;

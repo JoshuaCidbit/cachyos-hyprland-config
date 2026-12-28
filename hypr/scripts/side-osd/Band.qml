@@ -1,8 +1,8 @@
 import QtQuick
 import qs
 
-// one vertical band: a full-pill rail, the level rising from the bottom, and
-// a round handle of the same width carrying its glyph. as in lucid's
+// one horizontal band: a full-pill rail, the level rising from the left, and
+// a round handle of the same height carrying its glyph. as in lucid's
 // FilledSlider the fill starts at the handle, so handle and rail read as one
 // continuous shape instead of a square badge sitting on a bar
 Item {
@@ -20,32 +20,33 @@ Item {
     signal tapped()
     signal released()
 
-    readonly property real railHeight: Style.dp(150)
-    readonly property real bandWidth: Style.dp(30)
-    readonly property real cap: Style.pill(band.bandWidth)
+    readonly property real railWidth: Style.dp(180)
+    readonly property real bandHeight: Style.dp(30)
+    readonly property real gap: Style.dp(8)
+    readonly property real readoutWidth: Style.dp(44)
+    readonly property real cap: Style.pill(band.bandHeight)
     readonly property string readout: dim ? "--" : Math.round(band.value * 100) + "%"
 
-    width: band.bandWidth
-    height: band.railHeight + Style.dp(30)
+    width: band.railWidth + band.gap + band.readoutWidth
+    height: band.bandHeight
 
     Rectangle {
         id: rail
 
-        width: band.bandWidth
-        height: band.railHeight
+        width: band.railWidth
+        height: band.bandHeight
         radius: band.cap
         color: Scheme.railColor
     }
 
-    // the fill runs from the handle down to the bottom of the rail, its top
-    // rounded by the same cap, so there is no seam where they meet
+    // the fill runs from the handle back to the left end of the rail, its
+    // right side rounded by the same cap, so there is no seam where they meet
     Rectangle {
         id: fill
 
-        anchors.left: rail.left
-        anchors.right: rail.right
-        y: knob.y
-        height: rail.height - y
+        x: 0
+        width: knob.x + knob.width
+        height: band.bandHeight
         radius: band.cap
         color: Scheme.accent
         opacity: band.dim ? 0 : 0.9
@@ -54,9 +55,9 @@ Item {
     Rectangle {
         id: knob
 
-        y: (1 - band.value) * (band.railHeight - band.bandWidth)
-        width: band.bandWidth
-        height: band.bandWidth
+        x: band.value * (band.railWidth - band.bandHeight)
+        width: band.bandHeight
+        height: band.bandHeight
         radius: band.cap
         color: band.dim ? Scheme.railColor : Scheme.knobColor
 
@@ -76,10 +77,11 @@ Item {
     }
 
     Text {
-        anchors.top: rail.bottom
-        anchors.topMargin: Style.dp(8)
-        width: band.bandWidth
-        horizontalAlignment: Text.AlignHCenter
+        anchors.left: rail.right
+        anchors.leftMargin: band.gap
+        anchors.verticalCenter: rail.verticalCenter
+        width: band.readoutWidth
+        horizontalAlignment: Text.AlignLeft
         text: band.readout
         color: Scheme.ink
         opacity: band.dim ? 0.5 : 0.9
@@ -91,25 +93,28 @@ Item {
     MouseArea {
         id: area
 
-        anchors.fill: parent
+        x: rail.x
+        y: rail.y
+        width: band.railWidth
+        height: band.bandHeight
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         property bool dragging: false
 
-        function levelAt(y) {
-            return Math.max(0, Math.min(1, 1 - y / band.railHeight));
+        function levelAt(x) {
+            return Math.max(0, Math.min(1, x / band.railWidth));
         }
 
         onPressed: (mouse) => {
             area.dragging = false;
-            band.moved(area.levelAt(mouse.y));
+            band.moved(area.levelAt(mouse.x));
         }
         onPositionChanged: (mouse) => {
             if (!area.pressed)
                 return;
 
             area.dragging = true;
-            band.moved(area.levelAt(mouse.y));
+            band.moved(area.levelAt(mouse.x));
         }
         onReleased: {
             if (!area.dragging)

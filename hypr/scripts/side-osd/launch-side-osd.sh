@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# launch-side-osd.sh — the right-edge hover osd, as its own quickshell
+# launch-side-osd.sh — the bottom-edge hover osd, as its own quickshell
 # instance. lucid's updater replaces ~/.config/quickshell, so this one lives
 # under hypr/scripts, which the dotfiles sync keeps. -n is the seat belt, but
 # hyprctl reload can still start this script while the previous copy is alive:
