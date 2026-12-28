@@ -52,8 +52,24 @@ local touched = {}
 -- and nothing (wallpaper, bar) is drawn on it
 local mirrored = {}
 
+-- Conserva los campos HDR activos al reaplicar la regla del monitor.
+local HDR_FIELDS = {
+    cm            = "hdr",
+    bitdepth      = 10,
+    sdrbrightness = 1.2,
+    sdrsaturation = 1.0,
+}
+
+local function live_hdr(output)
+    local ok, mon = pcall(hl.get_monitor, output)
+    return ok and mon ~= nil and mon.cm == "hdr"
+end
+
 local function put(output, spec)
     spec.output = output
+    if not spec.disabled and live_hdr(output) then
+        for k, v in pairs(HDR_FIELDS) do spec[k] = v end
+    end
     hl.monitor(spec)
 end
 
