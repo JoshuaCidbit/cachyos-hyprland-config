@@ -10,7 +10,7 @@ return {
     browser                    = "firefox",
     privateBrowser             = "firefox --private-window",
     editor                     = "codium",
-    fileExplorer               = "nautilus",
+    fileExplorer               = "lumen",
     audioSettings              = "pavucontrol",
     youtube                    = "firefox https://www.youtube.com",
 
