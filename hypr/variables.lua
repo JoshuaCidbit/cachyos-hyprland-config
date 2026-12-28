@@ -10,7 +10,7 @@ return {
     browser                    = "firefox",
     privateBrowser             = "firefox --private-window",
     editor                     = "codium",
-    fileExplorer               = "lumen",
+    fileExplorer               = os.getenv("HOME") .. "/.local/bin/lumen",
     audioSettings              = "pavucontrol",
     youtube                    = "firefox https://www.youtube.com",
 
