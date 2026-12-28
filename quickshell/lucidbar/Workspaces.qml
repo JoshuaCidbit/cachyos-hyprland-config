@@ -1307,48 +1307,10 @@ Item {
         onCleared: root.expanded = false
     }
 
-    // the workspaces the bar shows are kept in hyprland as well, so its swipes
-    // reach them: a swipe only steps through workspaces that exist, and only
-    // the first six were kept (modules/gestures.lua). the rules live in
-    // hyprland's own lua state, which a config reload clears, so they are put
-    // back then; fewer asked for switches the extra ones off
-    function keepWorkspaces() {
-        const n = Math.max(1, Math.min(10, Prefs.workspacesShown));
-        const lua = "lucid_ws_rules = lucid_ws_rules or {} "
-            + "for i = 1, " + n + " do local r = lucid_ws_rules[i] "
-            + "if r then r:set_enabled(true) else lucid_ws_rules[i] = hl.workspace_rule({ workspace = tostring(i), persistent = true }) end end "
-            + "for i, r in pairs(lucid_ws_rules) do if i > " + n + " then r:set_enabled(false) end end";
-        Quickshell.execDetached(["hyprctl", "eval", lua]);
-    }
-
-    // once prefs have settled, and on every change after
-    Timer {
-        id: keepTimer
-
-        interval: 800
-        running: !!root.hostWindow && root.hostWindow.primary
-        onTriggered: root.keepWorkspaces()
-    }
-
-    Connections {
-        function onWorkspacesShownChanged() {
-            if (root.hostWindow && root.hostWindow.primary)
-                keepTimer.restart();
-
-        }
-
-        target: Prefs
-    }
-
-    Connections {
-        function onRawEvent(event) {
-            if (event.name === "configreloaded" && root.hostWindow && root.hostWindow.primary)
-                keepTimer.restart();
-
-        }
-
-        target: Hyprland
-    }
+    // Workspace persistence is owned by the hyprland config: only the
+    // anchored workspaces (one per display) are persistent. Shared workspaces
+    // stay lazy so each one is created on the display where it is opened first
+    // and never precreated on whichever display happens to have focus.
 
     // the wallpaper the tiles show, read as the dock reads it
     FileView {

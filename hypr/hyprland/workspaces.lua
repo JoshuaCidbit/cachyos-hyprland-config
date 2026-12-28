@@ -1,8 +1,9 @@
 -- Navegación de workspaces "activos" (con ventanas).
 --
--- Lucid bar marca 1..N como persistentes (puntos fijos), así que el selector
--- nativo `e+1`/`e-1` recorre también vacíos. SUPER+Tab / SUPER+Shift+Tab usan
--- esto para saltar sólo a workspaces ocupados (comportamiento esperado).
+-- Los workspaces anclados 1..N (uno por monitor) son persistentes, así que el
+-- selector nativo `e+1`/`e-1` recorre también vacíos. SUPER+Tab /
+-- SUPER+Shift+Tab usan esto para saltar sólo a workspaces ocupados
+-- (comportamiento esperado).
 
 local M = {}
 
@@ -56,10 +57,11 @@ end
 -- ── Anclaje de workspaces a monitores ──────────────────────────────────────
 --
 -- El workspace N vive en el monitor N, contando las pantallas de mayor a
--- menor área (la principal — la de mayor resolución — es el 1). El resto de
--- workspaces no tienen regla: abren en el monitor que tenga el foco, igual
--- que los specials. Si un monitor no está enchufado, su regla no matchea y
--- ese workspace también sigue al foco.
+-- menor área (la principal — la de mayor resolución — es el 1). Solo esos
+-- workspaces anclados son persistentes: el resto no tiene regla y se crea de
+-- forma perezosa en el monitor que tenga el foco cuando se abre por primera
+-- vez, quedándose después en ese monitor. Si un monitor no está enchufado, su
+-- regla no matchea y ese workspace sigue al foco hasta que vuelva.
 --
 -- Recalculado en cada carga de config, así que no hay descripciones fijadas:
 -- en otra máquina con otras pantallas, la misma regla vale.
@@ -85,37 +87,31 @@ local function anchor_rules()
     for i, mon in ipairs(anchored_monitors()) do
         local output = mon.description and mon.description ~= "" and ("desc:" .. mon.description) or mon.name
         hl.workspace_rule({
-            workspace = tostring(i),
-            monitor   = output,
-            default   = true,
+            workspace  = tostring(i),
+            monitor    = output,
+            default    = true,
+            persistent = true,
         })
     end
 end
 
 anchor_rules()
 
--- un monitor enchufado en caliente recupera sus workspaces: los que su regla
--- le asigna y que hayan acabado en otra pantalla vuelven a su dueño, y si el
--- nuevo muestra el workspace vacío de otro, abre el suyo más bajo
+-- un monitor enchufado en caliente recupera sus workspaces anclados: los que
+-- su regla le asigna y que hayan acabado en otra pantalla vuelven a su dueño.
+-- No forzamos el workspace activo de ningún monitor: los workspaces sin ancla
+-- se quedan donde fueron creados.
 hl.on("monitor.added", function()
-    local by_output, first_ws = {}, {}
+    local owner = {}
     for i, mon in ipairs(anchored_monitors()) do
-        local key = (mon.description and mon.description ~= "") and ("desc:" .. mon.description) or mon.name
-        by_output[key] = mon.name
-        first_ws[mon.name] = i
+        owner[tostring(i)] = mon.name
     end
     for _, ws in ipairs(hl.get_workspaces() or {}) do
         if not ws.special and type(ws.id) == "number" and ws.id >= 1 then
-            local mon_name = by_output[tostring(ws.id)]
+            local mon_name = owner[tostring(ws.id)]
             if mon_name and ws.monitor and ws.monitor.name ~= mon_name then
                 pcall(hl.dispatch, hl.dsp.workspace.move({ workspace = ws.id, monitor = mon_name }))
             end
-        end
-    end
-    for _, mon in ipairs(hl.get_monitors() or {}) do
-        local active = mon.active_workspace
-        if first_ws[mon.name] and active and active.is_empty and active.id ~= first_ws[mon.name] then
-            pcall(function() mon:set_workspace({ workspace = first_ws[mon.name] }) end)
         end
     end
 end)
