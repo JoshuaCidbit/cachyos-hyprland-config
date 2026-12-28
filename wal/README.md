@@ -127,7 +127,7 @@ no se requiere pywal.
 - Cancelar el submenú de intervalos (Esc) no modifica la configuración; solo
   `No cambiar` la pone en `off`.
 - El picker muestra el temporizador en la barra `-mesg` de rofi solo si la
-  rotación está activa (`⏱ HH:MM` ≥ 1 h, `⏱ N min` < 1 h).
+  rotación está activa (`⏱ HH:MM`, hora del próximo cambio).
 - Al arrancar el picker se recarga el intervalo persistido (fix: tras elegir
   intervalo y reabrir, el timer vuelve a mostrarse).
 

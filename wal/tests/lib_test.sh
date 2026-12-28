@@ -45,9 +45,9 @@ AUTO_ROTATE=1h;          check "label 1h" "1 h" "$(_auto_interval_label)"
 AUTO_ROTATE=2h;          check "label 2h" "2 h" "$(_auto_interval_label)"
 AUTO_ROTATE=24h;         check "label 24h" "24 h" "$(_auto_interval_label)"
 
-echo "== T4: _timer_mesg (formato de minutos / horas) =="
+echo "== T4: _timer_mesg (hora del próximo cambio) =="
 AUTO_ROTATE=off;         check "timer off -> vacio" "" "$(_timer_mesg)"
-AUTO_ROTATE=30min;       check "timer 30min -> minutos" "⏱ 30 min" "$(_timer_mesg)"
+AUTO_ROTATE=30min;       check "timer 30min -> HH:MM" "⏱ $(date -d "+1800 seconds" +%H:%M)" "$(_timer_mesg)"
 AUTO_ROTATE=1h;          check "timer 1h -> HH:MM" "⏱ $(date -d "+3600 seconds" +%H:%M)" "$(_timer_mesg)"
 AUTO_ROTATE=24h;         check "timer 24h -> HH:MM" "⏱ $(date -d "+86400 seconds" +%H:%M)" "$(_timer_mesg)"
 

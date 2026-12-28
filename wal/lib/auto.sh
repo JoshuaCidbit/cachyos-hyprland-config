@@ -71,8 +71,7 @@ _auto_interval_label() {
 
 # Devuelve el texto del timer para el picker (barra -mesg de rofi):
 #   - ""              → rotación desactivada (no se muestra)
-#   - "⏱ HH:MM"      → falta >= 1 hora para el próximo cambio (formato 24h)
-#   - "⏱ N min"      → falta < 1 hora (se muestra en minutos)
+#   - "⏱ HH:MM"      → hora del próximo cambio (formato 24h), sea cual sea el intervalo
 _timer_mesg() {
     local interval
     interval="$(get_auto_interval)"
@@ -80,17 +79,11 @@ _timer_mesg() {
         printf ""
         return 0
     fi
-    local last_epoch next_epoch next_h next_m
+    local last_epoch next_epoch
     last_epoch="$(_read_rotation_epoch 2>/dev/null || true)"
     _valid_epoch "$last_epoch" || last_epoch="$(date +%s)"
     next_epoch=$(( 10#$last_epoch + interval ))
-    if (( interval >= 3600 )); then
-        next_h="$(date -d "@${next_epoch}" +%H)"
-        next_m="$(date -d "@${next_epoch}" +%M)"
-        printf "⏱ %02d:%02d" "$next_h" "$next_m"
-    else
-        printf "⏱ %d min" "$(( interval / 60 ))"
-    fi
+    date -d "@${next_epoch}" "+⏱ %H:%M"
 }
 
 _pick_auto_interval() {
