@@ -1,4 +1,4 @@
-// side-osd — the volume, microphone and brightness bands along the bottom
+// side-osd — the volume, brightness and microphone bands along the bottom
 // edge, a strip's hover away. it runs as its own quickshell instance, from a
 // path lucid's updater never touches: that one replaces ~/.config/quickshell
 // wholesale, so anything added in there would be gone after an update.
@@ -17,7 +17,7 @@
 // own fullscreen event keeps the flag live; nothing polls.
 //
 // the palette (Scheme), the design tokens (Style) and the three providers
-// (Volume, Microphone, Brightness) live in their own files beside this one.
+// (Volume, Brightness, Microphone) live in their own files beside this one.
 
 import QtQuick
 import Quickshell
@@ -203,14 +203,13 @@ ShellRoot {
                             spacing: Style.dp(14)
 
                             Band {
-                                visible: Microphone.present
-                                value: Microphone.percent / 100
-                                glyph: Microphone.muted ? "mic_off" : "mic"
-                                dim: Microphone.muted
+                                value: Volume.percent / 100
+                                glyph: Volume.muted ? "volume_off" : "volume_up"
+                                dim: Volume.muted
 
-                                onMoved: (v) => Microphone.setPercent(Math.round(v * 100))
-                                onBumped: (delta) => Microphone.adjust(delta)
-                                onTapped: Microphone.toggleMute()
+                                onMoved: (v) => Volume.setPercent(Math.round(v * 100))
+                                onBumped: (delta) => Volume.adjust(delta)
+                                onTapped: Volume.toggleMute()
                             }
 
                             Band {
@@ -224,13 +223,14 @@ ShellRoot {
                             }
 
                             Band {
-                                value: Volume.percent / 100
-                                glyph: Volume.muted ? "volume_off" : "volume_up"
-                                dim: Volume.muted
+                                visible: Microphone.present
+                                value: Microphone.percent / 100
+                                glyph: Microphone.muted ? "mic_off" : "mic"
+                                dim: Microphone.muted
 
-                                onMoved: (v) => Volume.setPercent(Math.round(v * 100))
-                                onBumped: (delta) => Volume.adjust(delta)
-                                onTapped: Volume.toggleMute()
+                                onMoved: (v) => Microphone.setPercent(Math.round(v * 100))
+                                onBumped: (delta) => Microphone.adjust(delta)
+                                onTapped: Microphone.toggleMute()
                             }
                         }
                     }
