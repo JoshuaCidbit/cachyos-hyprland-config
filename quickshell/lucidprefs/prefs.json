@@ -373,7 +373,7 @@
     "widgetLockAll": true,
     "widgetOnTop": false,
     "widgetSnap": true,
-    "widgetsEnabled": true,
+    "widgetsEnabled": false,
     "windowModuleMiddleClose": false,
     "windowModuleScroll": true,
     "windowModuleText": "title",
