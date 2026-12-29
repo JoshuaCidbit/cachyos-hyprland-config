@@ -22,5 +22,10 @@ hl.config({
 
     debug = {
         error_position = 1
-    }
+    },
+
+    render = {
+        -- Gamma 2.2 real para contenido SDR cuando el monitor está en HDR.
+        cm_sdr_eotf = 2,
+    },
 })
